@@ -1479,11 +1479,11 @@
         const corePkg = coreType === 'mt' ? '@ffmpeg/core-mt@0.12.10' : '@ffmpeg/core@0.12.10';
         const cdnPairs = [
           {
-            base: `https://cdn.jsdelivr.net/npm/${corePkg}/dist/umd`,
+            base: `https://cdn.jsdelivr.net/npm/${corePkg}/dist/esm`,
             worker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd',
           },
           {
-            base: `https://unpkg.com/${corePkg}/dist/umd`,
+            base: `https://unpkg.com/${corePkg}/dist/esm`,
             worker: 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd',
           },
         ];
@@ -1503,7 +1503,7 @@
             const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
             // Same-origin blob trampoline bypasses "Worker cannot be accessed from origin" on GitHub Pages
             const classWorkerURL = URL.createObjectURL(
-              new Blob([`importScripts('${mirror.worker}/814.ffmpeg.js');`], { type: 'text/javascript' })
+              new Blob([`import '${mirror.worker}/814.ffmpeg.js';`], { type: 'text/javascript' })
             );
 
             // Attempt A: Same-origin worker trampoline + direct CORS core URLs
