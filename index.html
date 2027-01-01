@@ -319,62 +319,7 @@
       <!-- Active Batch Studio -->
       <section id="studioSection" class="hidden space-y-5 fade-in">
 
-        <!-- 1. Selected Video Player & Trim -->
-        <div class="surface-card rounded-3xl overflow-hidden">
-          <div class="px-4 sm:px-5 py-3 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
-            <div class="min-w-0">
-              <p id="activeFileName" class="text-sm font-semibold truncate">—</p>
-              <p id="activeFileMeta" class="text-[11px] text-apple-muted truncate">Select a file from the queue to preview</p>
-            </div>
-            <span id="activeKushPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[11px] font-medium tabular-nums shrink-0">
-              —
-            </span>
-          </div>
-
-          <div class="bg-black flex items-center justify-center relative aspect-video max-h-[420px] w-full">
-            <video id="previewVideo" controls playsinline class="w-full h-full object-contain"></video>
-            <div id="audioOnlyOverlay" class="hidden flex-col items-center justify-center text-white/80 gap-2 p-6 text-center">
-              <i data-lucide="music" class="w-10 h-10 text-[#0071E3]"></i>
-              <p class="text-sm font-medium">Audio file selected</p>
-            </div>
-          </div>
-
-          <!-- Per-Clip Trim Bar -->
-          <div id="trimPanel" class="px-4 sm:px-5 py-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
-            <div class="flex items-center justify-between gap-2 text-xs">
-              <div class="flex items-center gap-1.5 font-medium">
-                <i data-lucide="scissors" class="w-3.5 h-3.5 text-apple-muted"></i>
-                <span>Trim selected clip</span>
-              </div>
-              <span id="trimDurationBadge" class="font-medium text-[#0071E3] tabular-nums">Full clip</span>
-            </div>
-            <div class="trim-track">
-              <div id="trimSelectionBar" class="trim-selection" style="left: 0%; right: 0%;"></div>
-            </div>
-            <div class="grid grid-cols-2 gap-4 pt-1">
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] text-apple-muted">
-                  <label for="trimStartRange">Start</label>
-                  <button id="setStartNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
-                </div>
-                <input id="trimStartRange" type="range" min="0" max="10" step="0.1" value="0" class="apple-slider" />
-                <input id="trimStartInput" type="number" min="0" step="0.1" value="0.0"
-                  class="w-full text-xs font-medium tabular-nums px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
-              </div>
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] text-apple-muted">
-                  <label for="trimEndRange">End</label>
-                  <button id="setEndNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
-                </div>
-                <input id="trimEndRange" type="range" min="0" max="10" step="0.1" value="10" class="apple-slider" />
-                <input id="trimEndInput" type="number" min="0" step="0.1" value="10.0"
-                  class="w-full text-xs font-medium tabular-nums px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- 2. Conversion Controls (Right Below Player) -->
+        <!-- 1. Clutter-Free Conversion Controls -->
         <div class="surface-card rounded-3xl p-5 sm:p-6 space-y-5">
           <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
             <!-- Output Format -->
@@ -411,6 +356,17 @@
             </div>
           </div>
 
+          <!-- Always-accessible 1:1 Frame-by-Frame FPS Lock -->
+          <div id="fpsLockRow" class="flex items-center justify-between gap-3 pt-3.5 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold">Lock original FPS <span class="text-[#34C759] font-medium">· 1:1 frames</span></p>
+              <p class="text-[11px] text-apple-muted">Preserves every frame &amp; timestamp — no drops or duplicates.</p>
+            </div>
+            <button id="lockOriginalFpsToggle" type="button" role="switch" aria-checked="true" aria-label="Lock original frame rate 1:1" class="ios-switch shrink-0">
+              <span class="ios-switch-thumb"></span>
+            </button>
+          </div>
+
           <!-- Manual Controls (Hidden when Auto Kush Gauge is ON) -->
           <div id="manualSettingsSection" class="hidden pt-4 border-t border-black/[0.06] dark:border-white/[0.08] grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-center">
             <div id="qualitySection" class="space-y-1.5">
@@ -435,7 +391,7 @@
             <div id="fpsWrap" class="space-y-1.5">
               <label for="fpsSelect" class="text-xs text-apple-muted font-medium">Frame Rate</label>
               <select id="fpsSelect" class="w-full text-xs font-medium px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] focus:outline-none">
-                <option value="original">Original</option>
+                <option value="original">Original (1:1 Exact)</option>
                 <option value="60">60 fps</option>
                 <option value="30">30 fps</option>
                 <option value="24">24 fps</option>
@@ -506,6 +462,11 @@
                 <i data-lucide="plus" class="w-3.5 h-3.5"></i>
                 Add files
               </button>
+              <button id="downloadZipBtn" type="button" disabled
+                class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#0071E3]/12 text-[#0071E3] hover:bg-[#0071E3]/22 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
+                <i data-lucide="archive" class="w-3.5 h-3.5"></i>
+                <span id="downloadZipText">Download ZIP</span>
+              </button>
               <button id="downloadAllBtn" type="button" disabled
                 class="inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-[#34C759]/15 text-[#1f8a3d] dark:text-[#34C759] hover:bg-[#34C759]/25 text-xs font-semibold transition-colors disabled:opacity-40 disabled:cursor-not-allowed">
                 <i data-lucide="download" class="w-3.5 h-3.5"></i>
@@ -527,6 +488,68 @@
   <!-- Toast -->
   <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-2">
     <div id="toastInner" class="px-4 py-2.5 rounded-full bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] text-sm font-medium shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- Clip Editor Modal (Hidden by default; opened via Edit button) -->
+  <div id="editorModal" class="hidden fixed inset-0 z-40 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl max-w-2xl w-full overflow-hidden shadow-2xl">
+      <div class="px-5 py-3.5 border-b border-black/[0.06] dark:border-white/[0.08] flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <p id="activeFileName" class="text-sm font-semibold truncate">—</p>
+          <p id="activeFileMeta" class="text-[11px] text-apple-muted truncate">Preview &amp; trim</p>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="activeKushPill" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-[11px] font-medium tabular-nums">
+            —
+          </span>
+          <button id="closeEditorModal" type="button" class="px-3.5 py-1.5 rounded-full bg-[#0071E3] text-white text-xs font-semibold hover:bg-[#0077ED] transition-colors">
+            Done
+          </button>
+        </div>
+      </div>
+
+      <div class="bg-black flex items-center justify-center relative aspect-video max-h-[380px] w-full">
+        <video id="previewVideo" controls playsinline class="w-full h-full object-contain"></video>
+        <div id="audioOnlyOverlay" class="hidden flex-col items-center justify-center text-white/80 gap-2 p-6 text-center">
+          <i data-lucide="music" class="w-10 h-10 text-[#0071E3]"></i>
+          <p class="text-sm font-medium">Audio file selected</p>
+        </div>
+      </div>
+
+      <!-- Per-Clip Trim Bar -->
+      <div id="trimPanel" class="px-5 py-4 border-t border-black/[0.06] dark:border-white/[0.08] space-y-2.5">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <div class="flex items-center gap-1.5 font-medium">
+            <i data-lucide="scissors" class="w-3.5 h-3.5 text-apple-muted"></i>
+            <span>Trim clip</span>
+          </div>
+          <span id="trimDurationBadge" class="font-medium text-[#0071E3] tabular-nums">Full clip</span>
+        </div>
+        <div class="trim-track">
+          <div id="trimSelectionBar" class="trim-selection" style="left: 0%; right: 0%;"></div>
+        </div>
+        <div class="grid grid-cols-2 gap-4 pt-1">
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-apple-muted">
+              <label for="trimStartRange">Start</label>
+              <button id="setStartNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
+            </div>
+            <input id="trimStartRange" type="range" min="0" max="10" step="0.1" value="0" class="apple-slider" />
+            <input id="trimStartInput" type="number" min="0" step="0.1" value="0.0"
+              class="w-full text-xs font-medium tabular-nums px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
+          </div>
+          <div class="space-y-1">
+            <div class="flex items-center justify-between text-[11px] text-apple-muted">
+              <label for="trimEndRange">End</label>
+              <button id="setEndNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
+            </div>
+            <input id="trimEndRange" type="range" min="0" max="10" step="0.1" value="10" class="apple-slider" />
+            <input id="trimEndInput" type="number" min="0" step="0.1" value="10.0"
+              class="w-full text-xs font-medium tabular-nums px-2.5 py-1 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] focus:outline-none focus:ring-1 focus:ring-[#0071E3]" />
+          </div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- Processor & Engine Modal -->
@@ -634,6 +657,7 @@
       quality: 2,
       resolution: '1080',
       fps: 'original',
+      lockOriginalFps: true,
       codec: 'auto',
       mute: false,
       engineMode: 'auto',
@@ -689,6 +713,8 @@
       manualResWrap: document.getElementById('manualResWrap'),
       resolutionSelect: document.getElementById('resolutionSelect'),
       fpsWrap: document.getElementById('fpsWrap'),
+      fpsLockRow: document.getElementById('fpsLockRow'),
+      lockOriginalFpsToggle: document.getElementById('lockOriginalFpsToggle'),
       fpsSelect: document.getElementById('fpsSelect'),
       codecRow: document.getElementById('codecRow'),
       codecSelect: document.getElementById('codecSelect'),
@@ -706,6 +732,10 @@
       queueDropArea: document.getElementById('queueDropArea'),
       queueCountBadge: document.getElementById('queueCountBadge'),
       addMoreBtn: document.getElementById('addMoreBtn'),
+      editorModal: document.getElementById('editorModal'),
+      closeEditorModal: document.getElementById('closeEditorModal'),
+      downloadZipBtn: document.getElementById('downloadZipBtn'),
+      downloadZipText: document.getElementById('downloadZipText'),
       downloadAllBtn: document.getElementById('downloadAllBtn'),
       clearQueueBtn: document.getElementById('clearQueueBtn'),
       queueList: document.getElementById('queueList'),
@@ -783,10 +813,16 @@
     function getTargetForItem(item) {
       const targetTier = state.kushAuto ? state.autoResolution : state.resolution;
       const dims = computeScaledDimensions(item?.width || 0, item?.height || 0, targetTier);
-      const fps = state.fps !== 'original' ? Number(state.fps) : state.kushFpsAssumption;
+      const useOriginal = state.lockOriginalFps || state.fps === 'original';
+      const fps = useOriginal ? (item?.sourceFps || state.kushFpsAssumption) : Number(state.fps);
       const motion = item?.motionFactor || state.kushMotionFactorDefault;
-      const kushBps = computeKushBitrateBps(dims.width, dims.height, fps, motion);
-      return { targetTier, dims, fps, motion, kushBps };
+      const rawKushBps = computeKushBitrateBps(dims.width, dims.height, fps, motion);
+      // Industry perceptual floor (matches YouTube SDR upload baselines: ~8 Mbps @1080p30, ~32 Mbps @4K30)
+      // prevents macroblocking/pixelation on static-opening clips or dark gradients.
+      const pixels = (dims.width || 0) * (dims.height || 0);
+      const floorBps = pixels > 0 ? Math.round(pixels * (Math.max(15, fps) / 30) * 2.9) : 0;
+      const kushBps = Math.max(rawKushBps, floorBps);
+      return { targetTier, dims, fps, motion, kushBps, rawKushBps };
     }
 
     function buildOutputName(fileName, ext) {
@@ -893,6 +929,7 @@
       if (state.engineMode === 'webcodecs' && canWC && hw.webCodecs) return { id: 'webcodecs', label: 'WebCodecs GPU' };
       if (state.engineMode === 'wasm-mt') return hw.isolated && hw.cores > 1 ? { id: 'wasm-mt', label: `FFmpeg MT (${state.threadLimit}c)` } : { id: 'wasm-st', label: 'FFmpeg ST' };
       if (state.engineMode === 'wasm-st') return { id: 'wasm-st', label: 'FFmpeg ST' };
+      if (state.engineMode === 'auto' && !state.ffmpegFailed) return hw.isolated && hw.cores > 1 ? { id: 'wasm-mt', label: `Auto · FFmpeg Efficiency (${state.threadLimit}c)` } : { id: 'wasm-st', label: 'Auto · FFmpeg Best Size' };
       if (canWC && hasGpu && codecOk) return { id: 'webcodecs', label: 'Auto · WebCodecs GPU' };
       if (hw.isolated && hw.cores > 1) return { id: 'wasm-mt', label: `Auto · FFmpeg MT (${state.threadLimit}c)` };
       return { id: 'wasm-st', label: 'Auto · FFmpeg ST' };
@@ -1192,6 +1229,7 @@
           width: 0,
           height: 0,
           duration: 0,
+          sourceFps: 0,
           trimStart: 0,
           trimEnd: 0,
           motionFactor: 2,
@@ -1201,6 +1239,7 @@
           progress: 0,
           statusText: 'Ready',
           outUrl: null,
+          outBlob: null,
           outName: null,
           outSize: 0,
           outExt: null,
@@ -1228,6 +1267,26 @@
         renderQueue();
         return;
       }
+      async function probeItemSourceFps(item) {
+        if (!item || item.isAudioOnly || item.sourceFps > 0) return;
+        let input = null;
+        try {
+          const mb = await ensureMediabunnyLoaded();
+          if (!mb?.Input || !mb?.BlobSource || !mb?.ALL_FORMATS) return;
+          input = new mb.Input({ source: new mb.BlobSource(item.file), formats: mb.ALL_FORMATS });
+          const vt = await input.getPrimaryVideoTrack();
+          if (!vt) return;
+          const stats = await vt.computePacketStats(120);
+          if (stats?.averagePacketRate && Number.isFinite(stats.averagePacketRate) && stats.averagePacketRate > 1 && stats.averagePacketRate <= 240) {
+            item.sourceFps = Math.round(stats.averagePacketRate * 100) / 100;
+            renderQueue();
+            updateActiveHeader();
+          }
+        } catch (e) {} finally {
+          try { if (input && typeof input.dispose === 'function') input.dispose(); } catch (e) {}
+        }
+      }
+
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = item.fileUrl;
       v.onloadedmetadata = () => {
@@ -1236,6 +1295,7 @@
         item.height = v.videoHeight || 0;
         item.trimStart = 0;
         item.trimEnd = item.duration;
+        if (!item.isAudioOnly) probeItemSourceFps(item);
         try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {}
         if (state.selectedId === item.id) syncTrimControls(item);
         updateActiveHeader();
@@ -1330,10 +1390,30 @@
       }
     }
 
+    function openEditorForItem(id) {
+      selectItem(id);
+      if (el.editorModal) el.editorModal.classList.remove('hidden');
+    }
+
+    function closeEditor() {
+      if (el.editorModal) el.editorModal.classList.add('hidden');
+      try { el.previewVideo.pause(); } catch (e) {}
+    }
+
+    let queueRenderTimer = null;
+    function scheduleQueueRender() {
+      if (queueRenderTimer) return;
+      queueRenderTimer = setTimeout(() => {
+        queueRenderTimer = null;
+        requestAnimationFrame(() => renderQueue());
+      }, 120);
+    }
+
     function renderQueue() {
       el.queueCountBadge.textContent = String(state.queue.length);
       const doneCount = state.queue.filter(i => i.status === 'done').length;
       el.downloadAllBtn.disabled = doneCount === 0;
+      if (el.downloadZipBtn) el.downloadZipBtn.disabled = doneCount === 0;
       el.convertAllBtn.disabled = state.converting || state.queue.length === 0;
       const pendingCount = state.queue.filter(i => i.status !== 'done').length;
       el.convertAllText.textContent = pendingCount > 0 ? `Convert All (${pendingCount})` : 'Re-convert All';
@@ -1368,6 +1448,9 @@
         const metaParts = [formatBytes(item.file.size)];
         if (item.width && item.height && state.format !== 'mp3') {
           metaParts.push(dims.scaled ? `${dims.width}×${dims.height}` : `${item.width}×${item.height}`);
+        }
+        if (item.sourceFps > 0 && state.format !== 'mp3') {
+          metaParts.push(`${item.sourceFps} fps${(state.lockOriginalFps || state.fps === 'original') ? ' (1:1)' : ''}`);
         }
         if (item.status === 'converting') {
           metaParts.push(`${item.statusText} (${Math.round(item.progress)}%)`);
@@ -1405,6 +1488,22 @@
         const right = document.createElement('div');
         right.className = 'flex items-center gap-1.5 shrink-0';
 
+        const isTrimmed = item.duration > 0 && (item.trimStart > 0.05 || item.trimEnd < item.duration - 0.1);
+        if (isTrimmed) {
+          const trimTag = document.createElement('span');
+          trimTag.className = 'hidden sm:inline-flex px-2 py-0.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] text-[10px] font-semibold';
+          trimTag.textContent = 'Trimmed';
+          right.appendChild(trimTag);
+        }
+
+        const editBtn = document.createElement('button');
+        editBtn.type = 'button';
+        editBtn.title = 'Preview & trim clip';
+        editBtn.className = 'px-2.5 py-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.10] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] text-xs font-medium transition-colors';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', () => openEditorForItem(item.id));
+        right.appendChild(editBtn);
+
         if (item.status === 'done' && item.outUrl) {
           const dl = document.createElement('a');
           dl.href = item.outUrl;
@@ -1435,9 +1534,11 @@
       const [item] = state.queue.splice(idx, 1);
       if (item.fileUrl) URL.revokeObjectURL(item.fileUrl);
       if (item.outUrl) URL.revokeObjectURL(item.outUrl);
+      item.outBlob = null;
 
       if (state.queue.length === 0) {
         state.selectedId = null;
+        closeEditor();
         el.previewVideo.removeAttribute('src');
         el.studioSection.classList.add('hidden');
         el.emptyState.classList.remove('hidden');
@@ -1461,6 +1562,17 @@
       el.engineModeGroup.querySelectorAll('button[data-mode]').forEach(b => b.classList.toggle('active', b.dataset.mode === state.engineMode));
 
       el.kushAutoToggle.setAttribute('aria-checked', String(state.kushAuto));
+      if (el.lockOriginalFpsToggle) {
+        el.lockOriginalFpsToggle.setAttribute('aria-checked', String(state.lockOriginalFps));
+      }
+      if (el.fpsLockRow) {
+        const showFpsLock = state.format !== 'mp3' && state.format !== 'gif';
+        el.fpsLockRow.classList.toggle('hidden', !showFpsLock);
+      }
+      if (el.fpsSelect) {
+        el.fpsSelect.disabled = state.lockOriginalFps;
+        el.fpsSelect.classList.toggle('opacity-50', state.lockOriginalFps);
+      }
       const isAudio = state.format === 'mp3';
       const isGif = state.format === 'gif';
       el.autoResSection.classList.toggle('hidden', !state.kushAuto || isAudio);
@@ -1513,6 +1625,7 @@
           const res = await convertSingleItem(item);
           if (state.cancelRequested) { item.status = 'queued'; item.progress = 0; break; }
           if (item.outUrl) URL.revokeObjectURL(item.outUrl);
+          item.outBlob = res.blob;
           item.outUrl = URL.createObjectURL(res.blob);
           item.outName = buildOutputName(item.file.name, res.ext);
           item.outSize = res.blob.size;
@@ -1573,24 +1686,35 @@
       const { Input, Output, Conversion, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat, MovOutputFormat, WebMOutputFormat } = mb;
       if (!Input || !Output || !Conversion || !ALL_FORMATS) return null;
 
+      let input = null;
       try {
         item.statusText = 'WebCodecs GPU';
-        const input = new Input({ source: new BlobSource(item.file), formats: ALL_FORMATS });
+        input = new Input({ source: new BlobSource(item.file), formats: ALL_FORMATS });
         const outFmt = state.format === 'webm' ? new WebMOutputFormat() : state.format === 'mov' ? new MovOutputFormat() : new Mp4OutputFormat({ fastStart: 'in-memory' });
         const target = new BufferTarget();
         const output = new Output({ format: outFmt, target });
 
         const { dims, kushBps } = getTargetForItem(item);
-        const videoOpts = {};
+        const videoOpts = {
+          keyFrameInterval: 2,
+          allowRotationMetadata: false,
+        };
         if (dims.scaled && dims.width && dims.height) {
           videoOpts.width = dims.width;
           videoOpts.height = dims.height;
           videoOpts.fit = 'contain';
         }
-        if (state.fps !== 'original') videoOpts.frameRate = Number(state.fps);
+        const keepExactFps = state.lockOriginalFps || state.fps === 'original';
+        if (!keepExactFps) videoOpts.frameRate = Number(state.fps);
         const activeCodecSetting = state.kushAuto ? 'auto' : state.codec;
         videoOpts.codec = activeCodecSetting === 'auto' ? (state.format === 'webm' ? 'vp9' : 'avc') : (activeCodecSetting === 'h264' ? 'avc' : activeCodecSetting);
-        videoOpts.bitrate = state.kushAuto ? kushBps : (state.quality === 1 ? 1_200_000 : state.quality === 3 ? 6_000_000 : 2_800_000);
+        // Prefer Mediabunny perceptual Quality enum (avoids bitrate starvation on complex scenes);
+        // fall back to floored bitrate if a build lacks the constant.
+        const qualityConst = state.kushAuto
+          ? (mb.QUALITY_HIGH || mb.QUALITY_MEDIUM)
+          : (state.quality === 3 ? mb.QUALITY_VERY_HIGH : state.quality === 1 ? mb.QUALITY_MEDIUM : mb.QUALITY_HIGH);
+        if (qualityConst) videoOpts.quality = qualityConst;
+        else videoOpts.bitrate = state.kushAuto ? kushBps : (state.quality === 1 ? 5_000_000 : state.quality === 3 ? Math.max(kushBps, 20_000_000) : Math.max(kushBps, 12_000_000));
 
         const hasTrim = item.duration > 0 && (item.trimStart > 0.05 || item.trimEnd < item.duration - 0.1);
         const conversion = await Conversion.init({
@@ -1603,8 +1727,11 @@
 
         conversion.onProgress = (p) => {
           if (Number.isFinite(p)) {
-            item.progress = Math.max(4, Math.min(99, Math.round(p * 100)));
-            renderQueue();
+            const next = Math.max(4, Math.min(99, Math.round(p * 100)));
+            if (next !== item.progress) {
+              item.progress = next;
+              scheduleQueueRender();
+            }
           }
         };
         await conversion.execute();
@@ -1613,6 +1740,8 @@
       } catch (err) {
         appendLog(`WebCodecs skipped (${item.file.name}): ${err?.message || err}`);
         return null;
+      } finally {
+        try { if (input && typeof input.dispose === 'function') input.dispose(); } catch (e) {}
       }
     }
 
@@ -1625,8 +1754,11 @@
 
       const onProg = ({ progress }) => {
         if (state.converting && item.status === 'converting' && Number.isFinite(progress)) {
-          item.progress = Math.max(4, Math.min(99, Math.round(progress * 100)));
-          renderQueue();
+          const next = Math.max(4, Math.min(99, Math.round(progress * 100)));
+          if (next !== item.progress) {
+            item.progress = next;
+            scheduleQueueRender();
+          }
         }
       };
       ffmpeg.on('progress', onProg);
@@ -1641,49 +1773,112 @@
         await ffmpeg.writeFile(inputName, await fetchFile(item.file));
         const args = [];
         const hasTrim = item.duration > 0 && (item.trimStart > 0.05 || item.trimEnd < item.duration - 0.1);
-        if (hasTrim) args.push('-ss', item.trimStart.toFixed(2));
+        if (hasTrim) args.push('-ss', item.trimStart.toFixed(3));
         args.push('-i', inputName);
-        if (hasTrim) args.push('-t', Math.max(0.1, item.trimEnd - item.trimStart).toFixed(2));
+        if (hasTrim) args.push('-t', Math.max(0.1, item.trimEnd - item.trimStart).toFixed(3));
         if (isMT) args.push('-threads', String(state.threadLimit));
 
         const { dims, kushBps } = getTargetForItem(item);
         const kushKbps = Math.max(150, Math.round(kushBps / 1000));
         const vfParts = [];
         if (outputExt !== 'mp3' && outputExt !== 'gif' && dims.scaled && dims.width && dims.height) {
-          vfParts.push(`scale=${dims.width}:${dims.height}`);
+          vfParts.push(`scale=${dims.width}:${dims.height}:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp:out_color_matrix=bt709,setsar=1`);
+        } else if (outputExt !== 'mp3' && outputExt !== 'gif') {
+          vfParts.push('setsar=1');
         }
 
+        const outW = dims.width || item.width || 1920;
+        const outH = dims.height || item.height || 1080;
+        const is4K = Math.max(outW, outH) > 1920;
+        const keepExactFps = state.lockOriginalFps || state.fps === 'original';
+        const gopFps = keepExactFps ? (item.sourceFps || 30) : Number(state.fps);
+        const gopSize = Math.max(24, Math.round(gopFps * 2));
+
+        const h264Level = is4K ? (gopFps > 30 ? '5.2' : '5.1') : (gopFps > 30 ? '4.2' : '4.1');
+        const vp9Tiles = is4K ? '3' : (Math.max(outW, outH) > 1280 ? '2' : '1');
+        const colorTags = ['-color_primaries', 'bt709', '-color_trc', 'bt709', '-colorspace', 'bt709', '-color_range', 'tv'];
+
         if (outputExt === 'mp3') {
-          args.push('-vn', '-c:a', 'libmp3lame', '-b:a', state.kushAuto ? '192k' : (state.quality === 1 ? '128k' : state.quality === 3 ? '320k' : '192k'));
+          args.push('-vn', '-c:a', 'libmp3lame', '-b:a', state.kushAuto ? '192k' : (state.quality === 1 ? '128k' : state.quality === 3 ? '256k' : '192k'), '-ar', '48000');
         } else if (outputExt === 'gif') {
-          const gifFps = state.fps === 'original' ? 12 : Math.min(20, Number(state.fps));
-          vfParts.unshift(`fps=${gifFps}`);
-          vfParts.push(dims.scaled && dims.width && dims.height ? `scale=${dims.width}:${dims.height}:flags=lanczos` : 'scale=480:-2:flags=lanczos');
-          args.push('-vf', vfParts.join(','), '-loop', '0');
+          const gifFps = keepExactFps ? Math.min(24, Math.max(12, Math.round(item.sourceFps || 15))) : Math.min(24, Number(state.fps));
+          const gifScale = dims.scaled && dims.width && dims.height
+            ? `scale=${dims.width}:${dims.height}:flags=lanczos+accurate_rnd`
+            : 'scale=720:-2:flags=lanczos+accurate_rnd';
+          const gifFilter = `fps=${gifFps},${gifScale},split[s0][s1];[s0]palettegen=max_colors=256:stats_mode=diff[p];[s1][p]paletteuse=dither=sierra2_4a`;
+          args.push('-vf', gifFilter, '-loop', '0');
         } else if (outputExt === 'webm' || (!state.kushAuto && state.codec === 'vp9')) {
-          if (state.fps !== 'original') vfParts.push(`fps=${state.fps}`);
+          if (!keepExactFps) {
+            vfParts.push(`fps=${state.fps}`);
+            args.push('-fps_mode', 'cfr');
+          } else {
+            args.push('-fps_mode', 'passthrough');
+          }
           if (vfParts.length) args.push('-vf', vfParts.join(','));
-          if (state.kushAuto) args.push('-c:v', 'libvpx', '-b:v', `${kushKbps}k`, '-maxrate', `${Math.round(kushKbps * 1.3)}k`, '-bufsize', `${Math.round(kushKbps * 2)}k`);
-          else args.push('-c:v', 'libvpx', '-crf', state.quality === 1 ? '38' : state.quality === 3 ? '24' : '32', '-b:v', '0');
-          args.push(...(state.mute ? ['-an'] : ['-c:a', outputExt === 'webm' ? 'libvorbis' : 'aac', '-q:a', '4']));
+          const vp9Crf = state.kushAuto ? '28' : (state.quality === 1 ? '34' : state.quality === 3 ? '24' : '29');
+          args.push(
+            '-c:v', 'libvpx-vp9',
+            '-crf', vp9Crf,
+            '-b:v', '0',
+            '-deadline', 'good',
+            '-cpu-used', isMT ? '1' : '2',
+            '-row-mt', '1',
+            '-tile-columns', vp9Tiles,
+            '-auto-alt-ref', '1',
+            '-lag-in-frames', '25',
+            '-pix_fmt', 'yuv420p',
+            '-g', String(gopSize),
+            ...colorTags
+          );
+          args.push(...(state.mute ? ['-an'] : ['-c:a', outputExt === 'webm' ? 'libopus' : 'aac', '-b:a', '128k', '-ar', '48000']));
         } else {
-          if (state.fps !== 'original') vfParts.push(`fps=${state.fps}`);
+          if (!keepExactFps) {
+            vfParts.push(`fps=${state.fps}`);
+            args.push('-fps_mode', 'cfr');
+          } else {
+            args.push('-fps_mode', 'passthrough');
+          }
           if (vfParts.length) args.push('-vf', vfParts.join(','));
-          if (state.kushAuto) args.push('-c:v', 'libx264', '-preset', 'veryfast', '-b:v', `${kushKbps}k`, '-maxrate', `${Math.round(kushKbps * 1.3)}k`, '-bufsize', `${Math.round(kushKbps * 2)}k`, '-pix_fmt', 'yuv420p');
-          else args.push('-c:v', 'libx264', '-preset', state.quality === 3 ? 'fast' : 'veryfast', '-crf', state.quality === 1 ? '30' : state.quality === 3 ? '20' : '25', '-pix_fmt', 'yuv420p');
+          // Studio/billboard mastering H.264: slow preset, film tune, shadow-safe AQ mode 3,
+          // gentle deblocking (-1:-1), scene-cut detection kept active, BT.709 color tags.
+          // Best file-size-to-quality ratio: slow preset maximizes compression efficiency without hurting sharpness.
+          const x264Crf = state.kushAuto ? '20' : (state.quality === 1 ? '25' : state.quality === 3 ? '18' : '21');
+          args.push(
+            '-c:v', 'libx264',
+            '-preset', 'slow',
+            '-tune', 'film',
+            '-crf', x264Crf,
+            '-profile:v', 'high',
+            '-level', h264Level,
+            '-aq-mode', '3',
+            '-aq-strength', '0.85',
+            '-deblock', '-1:-1',
+            '-pix_fmt', 'yuv420p',
+            '-g', String(gopSize),
+            ...colorTags
+          );
           if (outputExt === 'mp4') args.push('-movflags', '+faststart');
-          args.push(...(state.mute ? ['-an'] : ['-c:a', 'aac', '-b:a', '128k']));
+          args.push(...(state.mute ? ['-an'] : ['-c:a', 'aac', '-b:a', '160k', '-ar', '48000']));
         }
 
         args.push('-y', outputName);
-        await ffmpeg.exec(args);
+        const exitCode = await ffmpeg.exec(args);
+        if (typeof exitCode === 'number' && exitCode !== 0) {
+          throw new Error(`FFmpeg exited with code ${exitCode}`);
+        }
         const data = await ffmpeg.readFile(outputName);
+        if (!data || !data.byteLength) {
+          throw new Error('FFmpeg produced an empty output file');
+        }
         const mimeMap = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', gif: 'image/gif', mp3: 'audio/mpeg' };
-        try { await ffmpeg.deleteFile(inputName); } catch (e) {}
-        try { await ffmpeg.deleteFile(outputName); } catch (e) {}
-        return { blob: new Blob([data.buffer], { type: mimeMap[outputExt] || 'application/octet-stream' }), ext: outputExt, engine: engineTag };
+        const detached = data.byteOffset === 0 && data.byteLength === data.buffer.byteLength
+          ? data.buffer
+          : data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+        return { blob: new Blob([detached], { type: mimeMap[outputExt] || 'application/octet-stream' }), ext: outputExt, engine: engineTag };
       } finally {
         try { if (typeof ffmpeg.off === 'function') ffmpeg.off('progress', onProg); } catch (e) {}
+        try { await ffmpeg.deleteFile(inputName); } catch (e) {}
+        try { await ffmpeg.deleteFile(outputName); } catch (e) {}
       }
     }
 
@@ -1700,10 +1895,13 @@
       canvas.width = Math.max(2, dims.width || video.videoWidth);
       canvas.height = Math.max(2, dims.height || video.videoHeight);
       const ctx = canvas.getContext('2d');
-      const stream = canvas.captureStream(state.fps === 'original' ? 30 : Number(state.fps));
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      const keepExactFps = state.lockOriginalFps || state.fps === 'original';
+      const stream = canvas.captureStream(keepExactFps ? (item.sourceFps || 30) : Number(state.fps));
       const candidates = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4'];
       const mimeType = candidates.find(m => { try { return MediaRecorder.isTypeSupported(m); } catch (e) { return false; } }) || '';
-      const bps = state.kushAuto ? kushBps : 1_500_000;
+      const bps = state.kushAuto ? Math.max(kushBps, 8_000_000) : (state.quality === 1 ? 4_000_000 : state.quality === 3 ? 20_000_000 : 10_000_000);
       const recorder = new MediaRecorder(stream, mimeType ? { mimeType, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps });
       const chunks = [];
       recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
@@ -1796,7 +1994,16 @@
     el.kushAutoToggle.addEventListener('click', () => { state.kushAuto = !state.kushAuto; syncControlsUI(); });
     el.qualitySlider.addEventListener('input', e => { state.quality = Number(e.target.value); syncControlsUI(); });
     el.resolutionSelect.addEventListener('change', e => { state.resolution = e.target.value; syncControlsUI(); });
-    el.fpsSelect.addEventListener('change', e => { state.fps = e.target.value; syncControlsUI(); });
+    el.lockOriginalFpsToggle.addEventListener('click', () => {
+      state.lockOriginalFps = !state.lockOriginalFps;
+      if (state.lockOriginalFps) state.fps = 'original';
+      syncControlsUI();
+    });
+    el.fpsSelect.addEventListener('change', e => {
+      state.fps = e.target.value;
+      if (state.fps !== 'original') state.lockOriginalFps = false;
+      syncControlsUI();
+    });
     el.codecSelect.addEventListener('change', e => { state.codec = e.target.value; syncControlsUI(); });
     el.muteToggle.addEventListener('click', () => { state.mute = !state.mute; syncControlsUI(); });
 
@@ -1837,6 +2044,80 @@
       if (state.ffmpeg) { try { state.ffmpeg.terminate(); state.ffmpeg = null; state.ffmpegLoaded = false; } catch (e) {} }
     });
 
+    el.closeEditorModal.addEventListener('click', closeEditor);
+    el.editorModal.addEventListener('click', e => { if (e.target === el.editorModal) closeEditor(); });
+    window.addEventListener('keydown', e => { if (e.key === 'Escape' && !el.editorModal.classList.contains('hidden')) closeEditor(); });
+
+    async function loadJSZip() {
+      if (window.JSZip) return window.JSZip;
+      const mirrors = [
+        'https://cdn.jsdelivr.net/npm/jszip@3.10.2/dist/jszip.min.js',
+        'https://unpkg.com/jszip@3.10.2/dist/jszip.min.js',
+      ];
+      for (const url of mirrors) {
+        try {
+          await new Promise((res, rej) => {
+            const sc = document.createElement('script');
+            sc.src = url; sc.async = true;
+            sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error('load failed')); };
+            document.head.appendChild(sc);
+          });
+          if (window.JSZip) return window.JSZip;
+        } catch (e) {}
+      }
+      return null;
+    }
+
+    el.downloadZipBtn.addEventListener('click', async () => {
+      const done = state.queue.filter(i => i.status === 'done' && (i.outBlob || i.outUrl));
+      if (!done.length) return;
+      el.downloadZipBtn.disabled = true;
+      el.downloadZipText.textContent = 'Preparing ZIP…';
+      try {
+        const JSZipLib = await loadJSZip();
+        if (!JSZipLib) {
+          showToast('ZIP library unavailable — downloading individually.');
+          el.downloadAllBtn.click();
+          return;
+        }
+        const zip = new JSZipLib();
+        const usedNames = new Map();
+        for (let idx = 0; idx < done.length; idx++) {
+          const item = done[idx];
+          el.downloadZipText.textContent = `Zipping ${idx + 1}/${done.length}…`;
+          const blob = item.outBlob || await (await fetch(item.outUrl)).blob();
+          let name = item.outName || buildOutputName(item.file.name, item.outExt || state.format);
+          const count = usedNames.get(name) || 0;
+          usedNames.set(name, count + 1);
+          if (count > 0) {
+            const dot = name.lastIndexOf('.');
+            name = dot > 0 ? `${name.slice(0, dot)} (${count + 1})${name.slice(dot)}` : `${name} (${count + 1})`;
+          }
+          zip.file(name, blob, { compression: 'STORE' });
+        }
+        const zipBlob = await zip.generateAsync({ type: 'blob', compression: 'STORE' }, (meta) => {
+          if (meta && Number.isFinite(meta.percent)) {
+            el.downloadZipText.textContent = `Zipping ${Math.round(meta.percent)}%…`;
+          }
+        });
+        const url = URL.createObjectURL(zipBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'converted-videos.zip';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+        showToast(`Downloaded ${done.length} ${done.length === 1 ? 'file' : 'files'} as ZIP.`);
+      } catch (err) {
+        appendLog(`ZIP export failed: ${err?.message || err}`);
+        showToast('ZIP failed — try Download All.');
+      } finally {
+        el.downloadZipText.textContent = 'Download ZIP';
+        el.downloadZipBtn.disabled = state.queue.filter(i => i.status === 'done').length === 0;
+      }
+    });
+
     el.downloadAllBtn.addEventListener('click', () => {
       const done = state.queue.filter(i => i.status === 'done' && i.outUrl);
       done.forEach((item, idx) => {
@@ -1851,8 +2132,9 @@
 
     el.clearQueueBtn.addEventListener('click', () => {
       if (state.converting) return;
-      state.queue.forEach(i => { if (i.fileUrl) URL.revokeObjectURL(i.fileUrl); if (i.outUrl) URL.revokeObjectURL(i.outUrl); });
+      state.queue.forEach(i => { if (i.fileUrl) URL.revokeObjectURL(i.fileUrl); if (i.outUrl) URL.revokeObjectURL(i.outUrl); i.outBlob = null; });
       state.queue = []; state.selectedId = null;
+      closeEditor();
       el.previewVideo.removeAttribute('src');
       el.batchProgressWrap.classList.add('hidden');
       el.studioSection.classList.add('hidden');
