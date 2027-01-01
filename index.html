@@ -15,6 +15,43 @@
   <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+
+  <!-- DEBUG_TOOL_START (Easy one-block removal when done developing) -->
+  <button id="debugLogFab" type="button"
+    class="fixed bottom-4 right-4 z-40 inline-flex items-center gap-1.5 px-3 py-2 rounded-full bg-[#1D1D1F]/90 dark:bg-[#F5F5F7]/95 text-white dark:text-[#1D1D1F] text-xs font-semibold shadow-lg backdrop-blur hover:opacity-95 transition-opacity">
+    <span id="debugFabDot" class="w-2 h-2 rounded-full bg-[#34C759]"></span>
+    <span>Debug Log</span>
+    <span id="debugErrCount" class="hidden px-1.5 py-0.5 rounded-full bg-red-500 text-white text-[10px] leading-none">0</span>
+  </button>
+
+  <div id="debugLogModal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-lg w-full p-5 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <h3 class="text-[16px] font-semibold tracking-tight">Debug Log (For Gemini)</h3>
+          <p class="text-xs text-apple-muted">Tap Copy below and paste straight into chat — no need to read it.</p>
+        </div>
+        <button id="debugCloseBtn" type="button" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.10]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <pre id="debugLogOutput" class="p-3 rounded-xl bg-black/[0.04] dark:bg-black/50 text-[11px] font-mono text-apple-ink dark:text-[#E5E5EA] max-h-72 overflow-auto whitespace-pre-wrap break-words"></pre>
+
+      <div class="flex items-center gap-2">
+        <button id="debugCopyBtn" type="button"
+          class="flex-1 py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition-colors">
+          Copy Log for Gemini
+        </button>
+        <button id="debugClearBtn" type="button"
+          class="px-4 py-2.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.12] text-xs font-semibold transition-colors">
+          Clear
+        </button>
+      </div>
+    </div>
+  </div>
+  <!-- DEBUG_TOOL_END -->
+
   <script>
     tailwind.config = {
       darkMode: 'class',
@@ -2601,6 +2638,127 @@
     window.addEventListener('load', () => {
       requestAnimationFrame(() => runBootSequence());
     });
+
+    // DEBUG_TOOL_START (Easy one-block removal when done developing)
+    const debugEntries = [];
+    let debugErrorCount = 0;
+
+    function pushDebugEvent(level, msg) {
+      const ts = new Date().toISOString().split('T')[1].slice(0, 12);
+      const text = typeof msg === 'string' ? msg : (msg?.message || String(msg));
+      debugEntries.push(`[${ts}] [${level}] ${text}`);
+      if (debugEntries.length > 200) debugEntries.shift();
+      if (level === 'ERROR') {
+        debugErrorCount++;
+        const dot = document.getElementById('debugFabDot');
+        const badge = document.getElementById('debugErrCount');
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-red-500';
+        if (badge) { badge.textContent = String(debugErrorCount); badge.classList.remove('hidden'); }
+      }
+      refreshDebugView();
+    }
+
+    // Wrap existing appendLog so every engine line is also captured in the Gemini report
+    const _origAppendLog = appendLog;
+    appendLog = function(line) {
+      _origAppendLog(line);
+      pushDebugEvent(/error|fail|timed out|blocked/i.test(String(line)) ? 'ERROR' : 'LOG', line);
+    };
+
+    window.addEventListener('error', (e) => {
+      pushDebugEvent('ERROR', `Unhandled error: ${e.message} (${e.filename}:${e.lineno})`);
+    });
+    window.addEventListener('unhandledrejection', (e) => {
+      pushDebugEvent('ERROR', `Unhandled promise rejection: ${e.reason?.message || e.reason}`);
+    });
+
+    const _origConsoleErr = console.error.bind(console);
+    console.error = (...args) => {
+      _origConsoleErr(...args);
+      pushDebugEvent('ERROR', args.map(a => a?.message || String(a)).join(' '));
+    };
+
+    function buildGeminiDebugReport() {
+      const plan = resolveEnginePlan();
+      const target = getActiveVideoTarget();
+      const lines = [
+        '### Video Converter Debug Snapshot',
+        `- **Time:** ${new Date().toISOString()}`,
+        `- **Origin / Protocol:** ${location.href}`,
+        `- **Browser:** ${navigator.userAgent}`,
+        `- **Screen:** ${window.innerWidth}x${window.innerHeight} (DPR ${window.devicePixelRatio || 1})`,
+        `- **Cross-Origin Isolated (COOP/COEP):** ${hw.isolated}`,
+        `- **CPU / RAM / WASM SIMD:** ${hw.cores} threads (cap ${state.threadLimit}) / ${hw.memoryGB ? hw.memoryGB + ' GB' : 'unknown'} / SIMD=${hw.wasmSimd}`,
+        `- **WebCodecs GPU:** API=${hw.webCodecs}, H.264=${hw.codecs.h264}, VP9=${hw.codecs.vp9}, AV1=${hw.codecs.av1}`,
+        `- **Engines:** OpenCV=${state.cvReady ? 'ready' : state.cvFailed ? 'failed' : state.cvLoading ? 'loading' : 'idle'}, FFmpeg=${state.ffmpegLoaded ? state.ffmpegCoreType : state.ffmpegFailed ? 'failed' : 'idle'}, Mediabunny=${state.mediabunny ? 'loaded' : 'not_loaded'}`,
+        `- **Active Plan:** ${plan.label} (${plan.id}), mode=${state.engineMode}`,
+        `- **Settings:** format=${state.format}, kushAuto=${state.kushAuto}, autoRes=${state.autoResolution}, manualRes=${state.resolution}, fps=${state.fps}, codec=${state.codec}, mute=${state.mute}, quality=${state.quality}`,
+        `- **Kush Gauge:** ${state.width}x${state.height} -> ${target.dims.width}x${target.dims.height}, motion=${state.kushMotionLabel} (${state.kushMotionFactor}) via ${state.kushMotionSource}, bitrate=${formatBitrate(target.kushBps)}`,
+        `- **File:** ${state.file ? `${state.file.name} (${formatBytes(state.file.size)}, type=${state.file.type || 'unknown'}, dur=${state.duration.toFixed(2)}s, trim=${state.trimStart.toFixed(2)}->${state.trimEnd.toFixed(2)})` : 'none loaded'}`,
+        `- **Errors Captured:** ${debugErrorCount}`,
+        '',
+        '### Event Log',
+        debugEntries.length ? debugEntries.join('\n') : '(no events yet)',
+      ];
+      return lines.join('\n');
+    }
+
+    function refreshDebugView() {
+      const out = document.getElementById('debugLogOutput');
+      const modal = document.getElementById('debugLogModal');
+      if (out && modal && !modal.classList.contains('hidden')) {
+        out.textContent = buildGeminiDebugReport();
+        out.scrollTop = out.scrollHeight;
+      }
+    }
+
+    const debugFab = document.getElementById('debugLogFab');
+    const debugModal = document.getElementById('debugLogModal');
+    const debugClose = document.getElementById('debugCloseBtn');
+    const debugCopy = document.getElementById('debugCopyBtn');
+    const debugClear = document.getElementById('debugClearBtn');
+
+    if (debugFab && debugModal) {
+      debugFab.addEventListener('click', () => {
+        debugModal.classList.remove('hidden');
+        refreshDebugView();
+      });
+      debugClose.addEventListener('click', () => debugModal.classList.add('hidden'));
+      debugModal.addEventListener('click', (e) => {
+        if (e.target === debugModal) debugModal.classList.add('hidden');
+      });
+      debugClear.addEventListener('click', () => {
+        debugEntries.length = 0;
+        debugErrorCount = 0;
+        const dot = document.getElementById('debugFabDot');
+        const badge = document.getElementById('debugErrCount');
+        if (dot) dot.className = 'w-2 h-2 rounded-full bg-[#34C759]';
+        if (badge) badge.classList.add('hidden');
+        refreshDebugView();
+      });
+      debugCopy.addEventListener('click', async () => {
+        const text = buildGeminiDebugReport();
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            await navigator.clipboard.writeText(text);
+          } else {
+            throw new Error('fallback');
+          }
+        } catch (e) {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try { document.execCommand('copy'); } catch (err) {}
+          ta.remove();
+        }
+        showToast('Debug log copied — paste it into Gemini!');
+      });
+      pushDebugEvent('INFO', 'Debug logger active.');
+    }
+    // DEBUG_TOOL_END
   </script>
 </body>
 </html>
