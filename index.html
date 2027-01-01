@@ -1497,37 +1497,48 @@
           try {
             const host = mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr';
             setBootStep('ffmpeg', 'loading', `Fetching (${host})…`);
+            const coreDirect = `${mirror.base}/ffmpeg-core.js`;
+            const wasmDirect = `${mirror.base}/ffmpeg-core.wasm`;
+            const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
+
+            // Attempt A: Direct CORS CDN URLs (avoids blob: importScripts failures in Chrome/Brave)
+            setBootStep('ffmpeg', 'loading', `Starting (${host})…`);
+            const directOpts = { coreURL: coreDirect, wasmURL: wasmDirect };
+            if (coreType === 'mt') directOpts.workerURL = workerDirect;
+            try {
+              await withTimeout(
+                ffmpeg.load(directOpts),
+                20000,
+                `FFmpeg direct load timed out (${host})`
+              );
+              return ffmpeg;
+            } catch (directErr) {
+              appendLog(`FFmpeg direct load fallback (${host}): ${directErr?.message || directErr}`);
+            }
+
+            // Attempt B: Blob URLs (for strict COEP hosts)
             const coreURL = await withTimeout(
-              toBlobURL(`${mirror.base}/ffmpeg-core.js`, 'text/javascript'),
+              toBlobURL(coreDirect, 'text/javascript'),
               15000,
               `Timed out fetching ffmpeg-core.js from ${host}`
             );
             updateProgress(`Downloading FFmpeg core (${host})…`, 25);
             const wasmURL = await withTimeout(
-              toBlobURL(`${mirror.base}/ffmpeg-core.wasm`, 'application/wasm'),
+              toBlobURL(wasmDirect, 'application/wasm'),
               25000,
               `Timed out fetching ffmpeg-core.wasm from ${host}`
             );
-            const loadOpts = { coreURL, wasmURL };
+            const blobOpts = { coreURL, wasmURL };
             if (coreType === 'mt') {
-              loadOpts.workerURL = await withTimeout(
-                toBlobURL(`${mirror.base}/ffmpeg-core.worker.js`, 'text/javascript'),
+              blobOpts.workerURL = await withTimeout(
+                toBlobURL(workerDirect, 'text/javascript'),
                 15000,
                 `Timed out fetching ffmpeg-core.worker.js from ${host}`
               );
             }
-            if (location.protocol !== 'file:') {
-              try {
-                loadOpts.classWorkerURL = await withTimeout(
-                  toBlobURL(`${mirror.worker}/814.ffmpeg.js`, 'text/javascript'),
-                  10000,
-                  'Timed out fetching worker script'
-                );
-              } catch (e) {}
-            }
             setBootStep('ffmpeg', 'loading', 'Starting worker…');
             await withTimeout(
-              ffmpeg.load(loadOpts),
+              ffmpeg.load(blobOpts),
               15000,
               'FFmpeg worker did not respond (blocked by browser or origin)'
             );
@@ -1937,10 +1948,12 @@
         if (state.kushAuto && dims.width && dims.height) {
           videoOpts.width = dims.width;
           videoOpts.height = dims.height;
+          videoOpts.fit = 'contain';
         } else if (state.resolution !== 'original') {
           if (dims.width && dims.height) {
             videoOpts.width = dims.width;
             videoOpts.height = dims.height;
+            videoOpts.fit = 'contain';
           } else {
             videoOpts.height = Number(state.resolution);
           }
