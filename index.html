@@ -1477,14 +1477,24 @@
         });
 
         const corePkg = coreType === 'mt' ? '@ffmpeg/core-mt@0.12.10' : '@ffmpeg/core@0.12.10';
+        const selfHostBase = new URL('./ffmpeg', location.href).href.replace(/\/$/, '');
         const cdnPairs = [
+          // Priority 1: Same-origin self-hosted ./ffmpeg/ (zero CORS worker errors on GitHub Pages)
+          ...(location.protocol !== 'file:' && coreType === 'st' ? [{
+            base: selfHostBase,
+            worker: selfHostBase,
+            sameOrigin: true,
+          }] : []),
+          // Priority 2/3: CDN mirrors fallback if ./ffmpeg/ files aren't uploaded yet
           {
             base: `https://cdn.jsdelivr.net/npm/${corePkg}/dist/esm`,
             worker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd',
+            sameOrigin: false,
           },
           {
             base: `https://unpkg.com/${corePkg}/dist/esm`,
             worker: 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd',
+            sameOrigin: false,
           },
         ];
 
@@ -1496,26 +1506,40 @@
         let lastErr = null;
         for (const mirror of cdnPairs) {
           try {
-            const host = mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr';
+            const host = mirror.sameOrigin ? 'self-hosted ./ffmpeg/' : (mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr');
             setBootStep('ffmpeg', 'loading', `Fetching (${host})…`);
             const coreDirect = `${mirror.base}/ffmpeg-core.js`;
             const wasmDirect = `${mirror.base}/ffmpeg-core.wasm`;
             const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
-            // Same-origin blob trampoline bypasses "Worker cannot be accessed from origin" on GitHub Pages
-            const classWorkerURL = URL.createObjectURL(
-              new Blob([`import '${mirror.worker}/814.ffmpeg.js';`], { type: 'text/javascript' })
-            );
 
-            // Attempt A: Same-origin worker trampoline + direct CORS core URLs
+            // For same-origin ./ffmpeg/, verify files exist first so we skip cleanly in <200ms if not uploaded yet
+            if (mirror.sameOrigin) {
+              try {
+                const probe = await fetch(`${mirror.worker}/814.ffmpeg.js`, { method: 'HEAD' });
+                if (!probe.ok) throw new Error(`./ffmpeg/814.ffmpeg.js returned HTTP ${probe.status}`);
+              } catch (probeErr) {
+                appendLog(`Self-hosted ./ffmpeg/ not found yet (${probeErr?.message || probeErr}) — trying CDN.`);
+                lastErr = probeErr;
+                continue;
+              }
+            }
+
+            // Same-origin uses native Worker directly; CDN uses module import trampoline
+            const classWorkerURL = mirror.sameOrigin
+              ? `${mirror.worker}/814.ffmpeg.js`
+              : URL.createObjectURL(new Blob([`import '${mirror.worker}/814.ffmpeg.js';`], { type: 'text/javascript' }));
+
+            // Attempt A: Native same-origin worker (or CDN trampoline) + direct core URLs
             setBootStep('ffmpeg', 'loading', `Starting (${host})…`);
             const directOpts = { classWorkerURL, coreURL: coreDirect, wasmURL: wasmDirect };
             if (coreType === 'mt') directOpts.workerURL = workerDirect;
             try {
               await withTimeout(
                 ffmpeg.load(directOpts),
-                20000,
+                mirror.sameOrigin ? 30000 : 20000,
                 `FFmpeg direct load timed out (${host})`
               );
+              appendLog(`FFmpeg loaded cleanly from ${host}.`);
               return ffmpeg;
             } catch (directErr) {
               appendLog(`FFmpeg direct load fallback (${host}): ${directErr?.message || directErr}`);
