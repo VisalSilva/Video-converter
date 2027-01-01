@@ -1511,7 +1511,7 @@
             const coreDirect = `${mirror.base}/ffmpeg-core.js`;
             // For self-hosted ./ffmpeg/, load only the tiny JS files locally and pull the 31 MB .wasm from CDN
             const wasmDirect = mirror.sameOrigin
-              ? `https://cdn.jsdelivr.net/npm/${corePkg}/dist/umd/ffmpeg-core.wasm`
+              ? `https://cdn.jsdelivr.net/npm/${corePkg}/dist/esm/ffmpeg-core.wasm`
               : `${mirror.base}/ffmpeg-core.wasm`;
             const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
 
