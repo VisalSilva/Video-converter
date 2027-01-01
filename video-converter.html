@@ -1,0 +1,2591 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Converter — Adaptive In-Browser Video Studio</title>
+  <link rel="dns-prefetch" href="https://cdn.jsdelivr.net" />
+  <link rel="dns-prefetch" href="https://unpkg.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preconnect" href="https://unpkg.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['-apple-system', 'BlinkMacSystemFont', 'SF Pro Text', 'Inter', 'Helvetica Neue', 'Arial', 'sans-serif'],
+          },
+          colors: {
+            apple: {
+              bg: '#F5F5F7',
+              card: '#FFFFFF',
+              ink: '#1D1D1F',
+              muted: '#86868B',
+              blue: '#0071E3',
+              blueHover: '#0077ED',
+              line: 'rgba(0, 0, 0, 0.08)',
+              darkBg: '#000000',
+              darkCard: '#1C1C1E',
+              darkElevated: '#2C2C2E',
+              darkLine: 'rgba(255, 255, 255, 0.12)',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    :root { color-scheme: light; }
+    html.dark { color-scheme: dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .surface-card {
+      background: #FFFFFF;
+      border: 1px solid rgba(0, 0, 0, 0.06);
+      box-shadow: 0 2px 12px rgba(0, 0, 0, 0.04);
+    }
+    html.dark .surface-card {
+      background: #1C1C1E;
+      border: 1px solid rgba(255, 255, 255, 0.10);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+    }
+    .segmented {
+      background: rgba(118, 118, 128, 0.12);
+      padding: 3px;
+      border-radius: 10px;
+    }
+    html.dark .segmented {
+      background: rgba(118, 118, 128, 0.24);
+    }
+    .segmented-btn {
+      transition: background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+    }
+    .segmented-btn.active {
+      background: #FFFFFF;
+      color: #1D1D1F;
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.10), 0 1px 1px rgba(0, 0, 0, 0.04);
+    }
+    html.dark .segmented-btn.active {
+      background: #3A3A3C;
+      color: #F5F5F7;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+    }
+    input[type="range"].apple-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.22);
+      outline: none;
+    }
+    input[type="range"].apple-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 0.5px solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      cursor: pointer;
+      transition: transform 120ms ease;
+    }
+    input[type="range"].apple-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.08);
+    }
+    input[type="range"].apple-slider::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      border: 0.5px solid rgba(0, 0, 0, 0.12);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+      cursor: pointer;
+    }
+    .ios-switch {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      width: 44px;
+      height: 26px;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.24);
+      transition: background-color 200ms ease;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ios-switch[aria-checked="true"] {
+      background: #34C759;
+    }
+    .ios-switch-thumb {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.18);
+      transform: translateX(2px);
+      transition: transform 200ms cubic-bezier(0.25, 0.1, 0.25, 1);
+    }
+    .ios-switch[aria-checked="true"] .ios-switch-thumb {
+      transform: translateX(20px);
+    }
+    .glass-bar {
+      background: rgba(245, 245, 247, 0.78);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+    }
+    html.dark .glass-bar {
+      background: rgba(0, 0, 0, 0.74);
+    }
+    .fade-in {
+      animation: fadeIn 240ms ease-out;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .drop-active {
+      border-color: #0071E3 !important;
+      background: rgba(0, 113, 227, 0.04) !important;
+    }
+    .trim-track {
+      position: relative;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(120, 120, 128, 0.22);
+    }
+    .trim-selection {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      border-radius: 999px;
+      background: #0071E3;
+    }
+    #bootOverlay {
+      transition: opacity 420ms cubic-bezier(0.25, 0.1, 0.25, 1), visibility 420ms ease;
+    }
+    #bootOverlay.boot-done {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    #appShell {
+      transition: opacity 380ms ease-out;
+    }
+    .boot-dot {
+      transition: background-color 220ms ease, box-shadow 220ms ease;
+    }
+    .boot-dot.ok {
+      background-color: #34C759;
+      box-shadow: 0 0 0 3px rgba(52, 199, 89, 0.18);
+    }
+    .boot-dot.loading {
+      background-color: #0071E3;
+      animation: pulse 1.2s ease-in-out infinite;
+    }
+    .boot-dot.warn {
+      background-color: #FF9500;
+    }
+    .boot-dot.fail {
+      background-color: #FF3B30;
+    }
+  </style>
+</head>
+<body class="bg-apple-bg dark:bg-apple-darkBg text-apple-ink dark:text-[#F5F5F7] min-h-screen transition-colors duration-200">
+
+  <!-- Software Startup Splash Overlay (shown first until all engines/CDNs finish loading) -->
+  <div id="bootOverlay" class="fixed inset-0 z-50 bg-apple-bg dark:bg-apple-darkBg flex items-center justify-center p-4">
+    <div class="surface-card rounded-3xl max-w-md w-full p-7 sm:p-8 space-y-6">
+      <div class="flex flex-col items-center text-center space-y-3">
+        <div class="w-14 h-14 rounded-2xl bg-[#0071E3] flex items-center justify-center text-white shadow-md">
+          <i data-lucide="film" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <h2 class="text-xl font-semibold tracking-tight">Video Converter</h2>
+          <p id="bootSubtitle" class="text-xs text-apple-muted mt-1">Initializing runtime & engines…</p>
+        </div>
+      </div>
+
+      <!-- Overall Software Progress Bar -->
+      <div class="space-y-2">
+        <div class="w-full h-2.5 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
+          <div id="bootProgressBar" class="h-full rounded-full bg-[#0071E3] transition-all duration-300 ease-out" style="width: 4%;"></div>
+        </div>
+        <div class="flex items-center justify-between text-xs tabular-nums">
+          <span id="bootPhase" class="text-apple-muted truncate pr-2">Starting up…</span>
+          <span id="bootPercent" class="font-semibold text-[#0071E3]">4%</span>
+        </div>
+      </div>
+
+      <!-- Single Combined Live Status Pill -->
+      <div class="flex justify-center">
+        <div id="bootStatusPill" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-xs font-medium transition-all duration-300">
+          <span id="bootStatusDot" class="boot-dot loading w-2.5 h-2.5 rounded-full shrink-0"></span>
+          <span id="bootStatusText" class="text-apple-ink dark:text-[#F5F5F7] truncate">Starting up…</span>
+          <span id="bootStatusCount" class="text-apple-muted tabular-nums shrink-0">0/5</span>
+        </div>
+      </div>
+
+      <!-- Escape hatch shown automatically if loading takes more than 8s -->
+      <div id="bootSkipWrap" class="hidden text-center">
+        <button id="bootSkipBtn" type="button" class="text-xs text-[#0071E3] hover:underline font-medium">
+          Continue while loading
+        </button>
+      </div>
+
+      <!-- Actions shown only if a hard CDN failure occurs -->
+      <div id="bootErrorActions" class="hidden flex items-center gap-2">
+        <button id="bootRetryBtn" type="button"
+          class="flex-1 py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-xs font-semibold transition-colors">
+          Retry Failed
+        </button>
+        <button id="bootContinueBtn" type="button"
+          class="flex-1 py-2.5 rounded-xl bg-black/[0.06] dark:bg-white/[0.12] text-xs font-semibold transition-colors">
+          Continue Anyway
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main App Shell (revealed once boot completes) -->
+  <div id="appShell" class="opacity-0 pointer-events-none">
+
+  <!-- Top Navigation Bar -->
+  <header class="glass-bar sticky top-0 z-30 border-b border-black/[0.06] dark:border-white/[0.10]">
+    <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-lg bg-[#0071E3] flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="film" class="w-4 h-4"></i>
+        </div>
+        <span class="font-semibold text-[15px] tracking-tight truncate">Video Converter</span>
+        <span class="hidden sm:inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-black/[0.05] dark:bg-white/[0.10] text-apple-muted">
+          <i data-lucide="cpu" class="w-3 h-3"></i>
+          <span id="headerChipText">Adaptive</span>
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="engineStatusBtn" type="button"
+          class="inline-flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.10] text-apple-ink dark:text-[#F5F5F7] hover:bg-black/[0.08] dark:hover:bg-white/[0.15] transition-colors">
+          <span id="engineDot" class="w-2 h-2 rounded-full bg-[#34C759]"></span>
+          <span id="engineLabel" class="hidden sm:inline">Detecting hardware…</span>
+          <span id="engineLabelShort" class="sm:hidden">Engine</span>
+        </button>
+
+        <button id="themeToggle" type="button" aria-label="Toggle dark mode"
+          class="w-8 h-8 rounded-full flex items-center justify-center text-apple-muted hover:text-apple-ink dark:hover:text-white hover:bg-black/[0.05] dark:hover:bg-white/[0.10] transition-colors">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-4xl mx-auto px-4 sm:px-6 py-8 sm:py-10 space-y-6">
+
+    <!-- Hero Title (only visible when no file loaded) -->
+    <section id="heroHeader" class="text-center space-y-2 pt-2 pb-1">
+      <h1 class="text-3xl sm:text-4xl font-semibold tracking-tight">Convert video, privately.</h1>
+      <p class="text-[15px] text-apple-muted max-w-lg mx-auto">
+        Auto-tuned for your processor — GPU WebCodecs, multi-core FFmpeg.wasm, and single-thread compatibility. Nothing leaves your device.
+      </p>
+    </section>
+
+    <!-- Drop Zone -->
+    <section id="dropSection">
+      <div id="dropZone"
+        role="button"
+        tabindex="0"
+        aria-label="Drop a video file or click to choose one"
+        class="surface-card rounded-2xl border-2 border-dashed border-black/[0.12] dark:border-white/[0.16] p-10 sm:p-14 text-center cursor-pointer transition-all hover:border-[#0071E3]/60 focus:outline-none focus:ring-2 focus:ring-[#0071E3]/40">
+        <input id="fileInput" type="file" accept="video/*,audio/*,.mov,.mkv,.avi,.webm,.mp4,.m4v" class="hidden" />
+        <div class="w-14 h-14 mx-auto mb-4 rounded-2xl bg-[#0071E3]/10 text-[#0071E3] flex items-center justify-center">
+          <i data-lucide="upload-cloud" class="w-7 h-7"></i>
+        </div>
+        <p class="text-[17px] font-medium tracking-tight">Drop your video here</p>
+        <p class="text-sm text-apple-muted mt-1">MP4, MOV, WebM, MKV, AVI — or click to browse</p>
+        <div class="mt-6 flex flex-wrap items-center justify-center gap-2">
+          <span class="px-3 py-1 rounded-full text-xs font-medium bg-black/[0.04] dark:bg-white/[0.08] text-apple-muted">WebCodecs + Mediabunny</span>
+          <span class="px-3 py-1 rounded-full text-xs font-medium bg-black/[0.04] dark:bg-white/[0.08] text-apple-muted">Multi-Core & Single-Thread</span>
+          <span class="px-3 py-1 rounded-full text-xs font-medium bg-black/[0.04] dark:bg-white/[0.08] text-apple-muted">100% Local</span>
+        </div>
+      </div>
+
+      <!-- Subtle Engine Note -->
+      <div class="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-apple-muted px-1">
+        <span id="hardwareSummaryLine">Checking CPU cores, GPU codecs, and threading support…</span>
+        <button id="preloadBtn" type="button" class="text-[#0071E3] hover:underline font-medium shrink-0">
+          Preload FFmpeg
+        </button>
+      </div>
+    </section>
+
+    <!-- Main Studio Workspace (visible after file selected) -->
+    <section id="workspaceSection" class="hidden space-y-5 fade-in">
+
+      <!-- File Summary Bar -->
+      <div class="surface-card rounded-2xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
+          <div class="w-10 h-10 rounded-xl bg-[#0071E3]/10 text-[#0071E3] flex items-center justify-center shrink-0">
+            <i data-lucide="file-video" class="w-5 h-5"></i>
+          </div>
+          <div class="min-w-0">
+            <p id="fileName" class="text-[15px] font-medium truncate">video.mp4</p>
+            <p id="fileMeta" class="text-xs text-apple-muted truncate">—</p>
+          </div>
+        </div>
+        <button id="changeFileBtn" type="button"
+          class="self-start sm:self-center text-xs font-medium px-3 py-1.5 rounded-full bg-black/[0.05] dark:bg-white/[0.10] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] transition-colors shrink-0">
+          Change file
+        </button>
+      </div>
+
+      <!-- Preview + Controls Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+        <!-- Left Column: Preview & Trim -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="surface-card rounded-2xl overflow-hidden">
+            <div class="bg-black flex items-center justify-center relative aspect-video">
+              <video id="previewVideo" controls playsinline class="w-full h-full object-contain"></video>
+              <div id="audioOnlyOverlay" class="hidden flex-col items-center justify-center text-white/80 gap-2 p-6 text-center">
+                <i data-lucide="music" class="w-10 h-10 text-[#0071E3]"></i>
+                <p class="text-sm font-medium">Audio file loaded</p>
+                <p class="text-xs text-white/50">Use the controls below to trim or convert to MP3.</p>
+              </div>
+            </div>
+
+            <!-- Trim Controls -->
+            <div class="p-4 sm:p-5 space-y-3 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5">
+                  <i data-lucide="scissors" class="w-4 h-4 text-apple-muted"></i>
+                  <span class="text-sm font-medium">Trim</span>
+                </div>
+                <span id="trimDurationBadge" class="text-xs font-medium text-[#0071E3] tabular-nums">0:00 → 0:00</span>
+              </div>
+
+              <div class="trim-track my-1">
+                <div id="trimSelectionBar" class="trim-selection" style="left: 0%; right: 0%;"></div>
+              </div>
+
+              <div class="grid grid-cols-2 gap-4 pt-1">
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs text-apple-muted">
+                    <label for="trimStartRange">Start</label>
+                    <button id="setStartNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
+                  </div>
+                  <input id="trimStartRange" type="range" min="0" max="10" step="0.1" value="0" class="apple-slider" />
+                  <input id="trimStartInput" type="number" min="0" step="0.1" value="0.0"
+                    class="w-full text-xs font-medium tabular-nums px-2.5 py-1.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071E3] focus:outline-none" />
+                </div>
+
+                <div class="space-y-1.5">
+                  <div class="flex items-center justify-between text-xs text-apple-muted">
+                    <label for="trimEndRange">End</label>
+                    <button id="setEndNowBtn" type="button" class="text-[#0071E3] hover:underline font-medium">Use current</button>
+                  </div>
+                  <input id="trimEndRange" type="range" min="0" max="10" step="0.1" value="10" class="apple-slider" />
+                  <input id="trimEndInput" type="number" min="0" step="0.1" value="10.0"
+                    class="w-full text-xs font-medium tabular-nums px-2.5 py-1.5 rounded-lg bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071E3] focus:outline-none" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Smart Recommendation Card -->
+          <div id="smartTipCard" class="surface-card rounded-2xl p-4 flex items-start justify-between gap-3">
+            <div class="flex items-start gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-full bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0 mt-0.5">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+              </div>
+              <div class="min-w-0">
+                <p id="smartTipTitle" class="text-sm font-medium">Smart Recommendation</p>
+                <p id="smartTipDesc" class="text-xs text-apple-muted mt-0.5 leading-relaxed">Analyzing clip…</p>
+              </div>
+            </div>
+            <button id="applySmartTipBtn" type="button"
+              class="text-xs font-medium px-3 py-1.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/20 transition-colors shrink-0">
+              Apply
+            </button>
+          </div>
+        </div>
+
+        <!-- Right Column: Settings & Convert Action -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="surface-card rounded-2xl p-5 space-y-5">
+
+            <!-- Format Segmented Control -->
+            <div class="space-y-2">
+              <label class="text-xs font-medium text-apple-muted uppercase tracking-wider">Output Format</label>
+              <div id="formatGroup" class="segmented grid grid-cols-5 gap-0.5" role="radiogroup" aria-label="Output format">
+                <button type="button" data-format="mp4" class="segmented-btn active py-1.5 text-xs font-semibold rounded-lg">MP4</button>
+                <button type="button" data-format="webm" class="segmented-btn py-1.5 text-xs font-semibold rounded-lg">WebM</button>
+                <button type="button" data-format="mov" class="segmented-btn py-1.5 text-xs font-semibold rounded-lg">MOV</button>
+                <button type="button" data-format="gif" class="segmented-btn py-1.5 text-xs font-semibold rounded-lg">GIF</button>
+                <button type="button" data-format="mp3" class="segmented-btn py-1.5 text-xs font-semibold rounded-lg">MP3</button>
+              </div>
+            </div>
+
+            <!-- Auto (Kush Gauge) Toggle (default ON) -->
+            <div class="flex items-center justify-between gap-3 pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div>
+                <p class="text-sm font-medium">Auto (Kush Gauge)</p>
+                <p class="text-xs text-apple-muted">Optimal bitrate & aspect-ratio scaling</p>
+              </div>
+              <button id="kushAutoToggle" type="button" role="switch" aria-checked="true" class="ios-switch">
+                <span class="ios-switch-thumb"></span>
+              </button>
+            </div>
+
+            <!-- Auto Resolution Selector (1080p / 720p only) -->
+            <div id="autoResSection" class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label class="text-xs font-medium text-apple-muted uppercase tracking-wider">Resolution</label>
+                <span class="text-[11px] text-apple-muted">Ratio preserved</span>
+              </div>
+              <div id="autoResGroup" class="segmented grid grid-cols-2 gap-1" role="radiogroup" aria-label="Auto target resolution">
+                <button type="button" data-res="1080" class="segmented-btn active py-2 text-xs font-semibold rounded-lg">1080p</button>
+                <button type="button" data-res="720" class="segmented-btn py-2 text-xs font-semibold rounded-lg">720p</button>
+              </div>
+            </div>
+
+            <!-- Manual Settings (hidden when Auto Kush Gauge is ON) -->
+            <div id="manualSettingsSection" class="hidden space-y-5 pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+            <!-- Quality / Compression Slider -->
+            <div id="qualitySection" class="space-y-2">
+              <div class="flex items-center justify-between">
+                <label for="qualitySlider" class="text-sm font-medium">Quality</label>
+                <span id="qualityLabel" class="text-xs font-medium text-[#0071E3]">Balanced</span>
+              </div>
+              <input id="qualitySlider" type="range" min="1" max="3" step="1" value="2" class="apple-slider" />
+              <div class="flex justify-between text-[11px] text-apple-muted">
+                <span>Smallest</span>
+                <span>Balanced</span>
+                <span>High</span>
+              </div>
+            </div>
+
+            <!-- Resolution, FPS, & Codec -->
+            <div id="videoOptionsSection" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <div class="space-y-1.5">
+                  <label for="resolutionSelect" class="text-xs font-medium text-apple-muted">Resolution</label>
+                  <select id="resolutionSelect"
+                    class="w-full text-sm font-medium px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071E3] focus:outline-none">
+                    <option value="original">Original</option>
+                    <option value="1080">1080p</option>
+                    <option value="720">720p</option>
+                    <option value="480">480p</option>
+                    <option value="360">360p</option>
+                  </select>
+                </div>
+
+                <div class="space-y-1.5">
+                  <label for="fpsSelect" class="text-xs font-medium text-apple-muted">Frame Rate</label>
+                  <select id="fpsSelect"
+                    class="w-full text-sm font-medium px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071E3] focus:outline-none">
+                    <option value="original">Original</option>
+                    <option value="60">60 fps</option>
+                    <option value="30">30 fps</option>
+                    <option value="24">24 fps</option>
+                    <option value="15">15 fps</option>
+                  </select>
+                </div>
+              </div>
+
+              <div id="codecRow" class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <label for="codecSelect" class="text-xs font-medium text-apple-muted">Codec</label>
+                  <span id="codecHint" class="text-[11px] text-[#0071E3]">Auto-matched</span>
+                </div>
+                <select id="codecSelect"
+                  class="w-full text-sm font-medium px-3 py-2 rounded-xl bg-black/[0.04] dark:bg-white/[0.08] border border-transparent focus:border-[#0071E3] focus:outline-none">
+                  <option value="auto">Auto (Best for this device)</option>
+                  <option value="h264">H.264 — Universal compatibility</option>
+                  <option value="vp9">VP9 — Modern web compression</option>
+                  <option value="av1">AV1 — Next-gen smallest size</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- Mute Audio Toggle -->
+            <div id="muteSection" class="flex items-center justify-between pt-1 border-t border-black/[0.06] dark:border-white/[0.08]">
+              <div>
+                <p class="text-sm font-medium">Remove audio</p>
+                <p class="text-xs text-apple-muted">Smaller file, video only</p>
+              </div>
+              <button id="muteToggle" type="button" role="switch" aria-checked="false" class="ios-switch">
+                <span class="ios-switch-thumb"></span>
+              </button>
+            </div>
+
+            </div>
+
+            <!-- Planned Engine, Dimensions, Kush Bitrate & Estimated Size Row -->
+            <div class="rounded-xl bg-black/[0.03] dark:bg-white/[0.06] px-3.5 py-2.5 space-y-1.5 text-xs">
+              <div id="autoDimsRow" class="flex items-center justify-between gap-2">
+                <span class="text-apple-muted">Output size</span>
+                <span id="autoDimsValue" class="font-semibold tabular-nums">—</span>
+              </div>
+              <div id="autoMotionRow" class="flex items-center justify-between gap-2">
+                <span class="text-apple-muted">Motion factor</span>
+                <span id="autoMotionValue" class="font-semibold tabular-nums">Medium (2)</span>
+              </div>
+              <div id="autoBitrateRow" class="flex items-center justify-between gap-2">
+                <span class="text-apple-muted">Kush bitrate</span>
+                <span id="autoBitrateValue" class="font-semibold tabular-nums">—</span>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-apple-muted">Selected engine</span>
+                <button id="plannedEngineLink" type="button" class="font-semibold text-[#0071E3] hover:underline truncate">
+                  Detecting…
+                </button>
+              </div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-apple-muted">Estimated output</span>
+                <span id="estimatedSize" class="font-semibold tabular-nums">—</span>
+              </div>
+            </div>
+
+            <!-- Primary Action -->
+            <button id="convertBtn" type="button"
+              class="w-full py-3 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] active:scale-[0.99] text-white text-[15px] font-medium shadow-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+              <i data-lucide="wand-2" class="w-4 h-4"></i>
+              <span id="convertBtnText">Convert to MP4</span>
+            </button>
+
+            <!-- Engine Fallback Option (hidden unless WASM fails) -->
+            <div id="fallbackNotice" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-2">
+              <p class="font-medium text-amber-700 dark:text-amber-400">FFmpeg.wasm worker couldn't start</p>
+              <p id="fallbackReasonText" class="text-apple-muted leading-relaxed">
+                GPU WebCodecs still handles MP4/WebM/MOV when supported. For GIF/MP3 or full FFmpeg, allow scripts/workers (e.g. disable Brave Shields for this page).
+              </p>
+              <button id="useNativeFallbackBtn" type="button"
+                class="w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 font-medium transition-colors">
+                Convert to WebM (Native Fallback)
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress Card -->
+          <div id="progressCard" class="hidden surface-card rounded-2xl p-5 space-y-3 fade-in">
+            <div class="flex items-center justify-between gap-2">
+              <span id="progressPhase" class="text-sm font-medium truncate">Preparing…</span>
+              <span id="progressPercent" class="text-sm font-semibold tabular-nums text-[#0071E3]">0%</span>
+            </div>
+            <div class="w-full h-2 rounded-full bg-black/[0.08] dark:bg-white/[0.12] overflow-hidden">
+              <div id="progressBar" class="h-full bg-[#0071E3] rounded-full transition-all duration-200" style="width: 0%;"></div>
+            </div>
+            <div class="flex items-center justify-between text-xs text-apple-muted">
+              <span id="progressSubtext" class="tabular-nums">0.0s elapsed</span>
+              <button id="cancelConvertBtn" type="button" class="text-red-500 hover:underline font-medium">Cancel</button>
+            </div>
+
+            <details class="pt-1">
+              <summary class="text-xs text-apple-muted cursor-pointer hover:text-apple-ink dark:hover:text-white select-none">
+                Engine log
+              </summary>
+              <pre id="engineLog" class="mt-2 p-2.5 rounded-lg bg-black/[0.04] dark:bg-black/40 text-[11px] font-mono text-apple-muted max-h-28 overflow-y-auto whitespace-pre-wrap break-all"></pre>
+            </details>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Result Section -->
+    <section id="resultSection" class="hidden surface-card rounded-2xl p-5 sm:p-6 space-y-5 fade-in">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-full bg-[#34C759]/15 text-[#34C759] flex items-center justify-center shrink-0">
+            <i data-lucide="check-circle-2" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-semibold tracking-tight">Ready to download</h2>
+            <p id="resultSummary" class="text-xs text-apple-muted">—</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="tweakAgainBtn" type="button"
+            class="px-3.5 py-2 rounded-xl bg-black/[0.05] dark:bg-white/[0.10] hover:bg-black/[0.09] dark:hover:bg-white/[0.16] text-sm font-medium transition-colors">
+            Adjust
+          </button>
+          <a id="downloadLink" download="converted.mp4"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium shadow-sm transition-colors">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Download
+          </a>
+        </div>
+      </div>
+
+      <!-- Size Comparison Bar -->
+      <div class="grid grid-cols-3 gap-3 text-center">
+        <div class="rounded-xl bg-black/[0.03] dark:bg-white/[0.06] p-3">
+          <p class="text-[11px] text-apple-muted uppercase tracking-wider">Original</p>
+          <p id="statOriginal" class="text-[15px] font-semibold tabular-nums mt-0.5">—</p>
+        </div>
+        <div class="rounded-xl bg-black/[0.03] dark:bg-white/[0.06] p-3">
+          <p class="text-[11px] text-apple-muted uppercase tracking-wider">New Size</p>
+          <p id="statConverted" class="text-[15px] font-semibold tabular-nums mt-0.5">—</p>
+        </div>
+        <div class="rounded-xl bg-black/[0.03] dark:bg-white/[0.06] p-3">
+          <p class="text-[11px] text-apple-muted uppercase tracking-wider">Change</p>
+          <p id="statDelta" class="text-[15px] font-semibold tabular-nums mt-0.5">—</p>
+        </div>
+      </div>
+
+      <div id="resultMediaContainer" class="rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-96"></div>
+    </section>
+
+    <!-- Session History -->
+    <section id="historySection" class="hidden space-y-2.5 fade-in">
+      <div class="flex items-center justify-between px-1">
+        <h3 class="text-xs font-semibold text-apple-muted uppercase tracking-wider">Session History</h3>
+        <button id="clearHistoryBtn" type="button" class="text-xs text-apple-muted hover:text-apple-ink dark:hover:text-white">
+          Clear
+        </button>
+      </div>
+      <div id="historyList" class="surface-card rounded-2xl divide-y divide-black/[0.06] dark:divide-white/[0.08] overflow-hidden"></div>
+    </section>
+
+  </main>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none opacity-0 transition-all duration-200 translate-y-2">
+    <div id="toastInner" class="px-4 py-2.5 rounded-full bg-[#1D1D1F] dark:bg-[#F5F5F7] text-white dark:text-[#1D1D1F] text-sm font-medium shadow-lg whitespace-nowrap"></div>
+  </div>
+
+  <!-- Adaptive Compute & Engine Modal -->
+  <div id="engineModal" class="hidden fixed inset-0 z-40 bg-black/40 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="surface-card rounded-2xl max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between">
+        <div>
+          <h3 class="text-[17px] font-semibold tracking-tight">Processor & Engine</h3>
+          <p class="text-xs text-apple-muted mt-0.5">Adapts automatically to single-core and multi-core devices.</p>
+        </div>
+        <button id="closeEngineModal" type="button" class="w-7 h-7 rounded-full flex items-center justify-center hover:bg-black/[0.06] dark:hover:bg-white/[0.10]">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Mode Selector -->
+      <div class="space-y-2">
+        <label class="text-xs font-medium text-apple-muted uppercase tracking-wider">Processing Mode</label>
+        <div id="engineModeGroup" class="segmented grid grid-cols-2 gap-1" role="radiogroup" aria-label="Processing mode">
+          <button type="button" data-mode="auto" class="segmented-btn active py-2 text-xs font-semibold rounded-lg">Auto (Smart)</button>
+          <button type="button" data-mode="webcodecs" class="segmented-btn py-2 text-xs font-semibold rounded-lg">GPU WebCodecs</button>
+          <button type="button" data-mode="wasm-mt" class="segmented-btn py-2 text-xs font-semibold rounded-lg">Multi-Core WASM</button>
+          <button type="button" data-mode="wasm-st" class="segmented-btn py-2 text-xs font-semibold rounded-lg">Single-Thread</button>
+        </div>
+      </div>
+
+      <!-- Thread Cap Slider -->
+      <div id="threadControl" class="space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-medium">CPU Thread Limit</span>
+          <span id="threadValueLabel" class="font-semibold text-[#0071E3] tabular-nums">Auto</span>
+        </div>
+        <input id="threadSlider" type="range" min="1" max="8" step="1" value="4" class="apple-slider" />
+        <p class="text-[11px] text-apple-muted">
+          Capped conservatively to keep your device responsive and prevent WASM deadlocks.
+        </p>
+      </div>
+
+      <!-- Detected Capabilities Grid -->
+      <div class="rounded-xl bg-black/[0.03] dark:bg-white/[0.06] p-3.5 text-xs space-y-2">
+        <div class="flex justify-between">
+          <span class="text-apple-muted">CPU threads detected</span>
+          <span id="capCores" class="font-medium tabular-nums">—</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-apple-muted">Device memory</span>
+          <span id="capMemory" class="font-medium tabular-nums">—</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-apple-muted">WebCodecs GPU (H.264 / VP9 / AV1)</span>
+          <span id="capWebCodecs" class="font-medium">—</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-apple-muted">Multi-thread SharedArrayBuffer</span>
+          <span id="capMT" class="font-medium">—</span>
+        </div>
+        <div class="flex justify-between">
+          <span class="text-apple-muted">FFmpeg core loaded</span>
+          <span id="modalEngineStatus" class="font-medium">Not loaded yet</span>
+        </div>
+      </div>
+
+      <button id="modalLoadEngineBtn" type="button"
+        class="w-full py-2.5 rounded-xl bg-[#0071E3] hover:bg-[#0077ED] text-white text-sm font-medium transition-colors">
+        Preload FFmpeg Engine
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // ---------- Hardware Capabilities ----------
+    const hw = {
+      cores: Math.max(1, navigator.hardwareConcurrency || 1),
+      memoryGB: navigator.deviceMemory || null,
+      isolated: Boolean(window.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined'),
+      webCodecs: typeof window.VideoEncoder !== 'undefined' && typeof window.VideoDecoder !== 'undefined',
+      codecs: { h264: false, vp9: false, av1: false },
+      wasm: typeof WebAssembly !== 'undefined',
+      wasmSimd: false,
+      mediaRecorder: typeof MediaRecorder !== 'undefined',
+      safeThreads: 1,
+    };
+
+    // ---------- App State ----------
+    const state = {
+      file: null,
+      fileUrl: null,
+      duration: 0,
+      width: 0,
+      height: 0,
+      isAudioOnly: false,
+      trimStart: 0,
+      trimEnd: 0,
+      format: 'mp4',
+      quality: 2,
+      kushAuto: true,
+      autoResolution: '1080',
+      kushMotionFactor: 2, // 1=low, 2=medium, 4=high
+      kushMotionLabel: 'Medium',
+      kushMotionSource: 'default', // 'default' | 'scanning' | 'opencv' | 'unavailable'
+      kushFpsAssumption: 30,
+      cvLoading: false,
+      cvReady: false,
+      cvFailed: false,
+      motionScanToken: 0,
+      resolution: '1080',
+      fps: 'original',
+      codec: 'auto',
+      mute: false,
+      engineMode: 'auto', // 'auto' | 'webcodecs' | 'wasm-mt' | 'wasm-st'
+      threadLimit: 1,
+      ffmpeg: null,
+      ffmpegLoaded: false,
+      ffmpegCoreType: null, // 'mt' | 'st'
+      ffmpegLoading: false,
+      ffmpegFailed: false,
+      mediabunny: null,
+      converting: false,
+      cancelRequested: false,
+      activeResultUrl: null,
+      smartPreset: null,
+      history: [],
+      logLines: [],
+      timerInterval: null,
+      startTimeMs: 0,
+    };
+
+    // ---------- DOM Refs ----------
+    const el = {
+      themeToggle: document.getElementById('themeToggle'),
+      headerChipText: document.getElementById('headerChipText'),
+      heroHeader: document.getElementById('heroHeader'),
+      dropSection: document.getElementById('dropSection'),
+      dropZone: document.getElementById('dropZone'),
+      fileInput: document.getElementById('fileInput'),
+      hardwareSummaryLine: document.getElementById('hardwareSummaryLine'),
+      preloadBtn: document.getElementById('preloadBtn'),
+      engineStatusBtn: document.getElementById('engineStatusBtn'),
+      engineDot: document.getElementById('engineDot'),
+      engineLabel: document.getElementById('engineLabel'),
+      engineLabelShort: document.getElementById('engineLabelShort'),
+      engineModal: document.getElementById('engineModal'),
+      closeEngineModal: document.getElementById('closeEngineModal'),
+      engineModeGroup: document.getElementById('engineModeGroup'),
+      threadControl: document.getElementById('threadControl'),
+      threadSlider: document.getElementById('threadSlider'),
+      threadValueLabel: document.getElementById('threadValueLabel'),
+      capCores: document.getElementById('capCores'),
+      capMemory: document.getElementById('capMemory'),
+      capWebCodecs: document.getElementById('capWebCodecs'),
+      capMT: document.getElementById('capMT'),
+      modalEngineStatus: document.getElementById('modalEngineStatus'),
+      modalLoadEngineBtn: document.getElementById('modalLoadEngineBtn'),
+      workspaceSection: document.getElementById('workspaceSection'),
+      fileName: document.getElementById('fileName'),
+      fileMeta: document.getElementById('fileMeta'),
+      changeFileBtn: document.getElementById('changeFileBtn'),
+      previewVideo: document.getElementById('previewVideo'),
+      audioOnlyOverlay: document.getElementById('audioOnlyOverlay'),
+      trimDurationBadge: document.getElementById('trimDurationBadge'),
+      trimSelectionBar: document.getElementById('trimSelectionBar'),
+      trimStartRange: document.getElementById('trimStartRange'),
+      trimEndRange: document.getElementById('trimEndRange'),
+      trimStartInput: document.getElementById('trimStartInput'),
+      trimEndInput: document.getElementById('trimEndInput'),
+      setStartNowBtn: document.getElementById('setStartNowBtn'),
+      setEndNowBtn: document.getElementById('setEndNowBtn'),
+      smartTipCard: document.getElementById('smartTipCard'),
+      kushAutoToggle: document.getElementById('kushAutoToggle'),
+      autoResSection: document.getElementById('autoResSection'),
+      autoResGroup: document.getElementById('autoResGroup'),
+      manualSettingsSection: document.getElementById('manualSettingsSection'),
+      autoDimsRow: document.getElementById('autoDimsRow'),
+      autoDimsValue: document.getElementById('autoDimsValue'),
+      autoMotionRow: document.getElementById('autoMotionRow'),
+      autoMotionValue: document.getElementById('autoMotionValue'),
+      autoBitrateRow: document.getElementById('autoBitrateRow'),
+      autoBitrateValue: document.getElementById('autoBitrateValue'),
+      smartTipTitle: document.getElementById('smartTipTitle'),
+      smartTipDesc: document.getElementById('smartTipDesc'),
+      applySmartTipBtn: document.getElementById('applySmartTipBtn'),
+      formatGroup: document.getElementById('formatGroup'),
+      qualitySection: document.getElementById('qualitySection'),
+      qualitySlider: document.getElementById('qualitySlider'),
+      qualityLabel: document.getElementById('qualityLabel'),
+      videoOptionsSection: document.getElementById('videoOptionsSection'),
+      resolutionSelect: document.getElementById('resolutionSelect'),
+      fpsSelect: document.getElementById('fpsSelect'),
+      codecRow: document.getElementById('codecRow'),
+      codecSelect: document.getElementById('codecSelect'),
+      codecHint: document.getElementById('codecHint'),
+      muteSection: document.getElementById('muteSection'),
+      muteToggle: document.getElementById('muteToggle'),
+      plannedEngineLink: document.getElementById('plannedEngineLink'),
+      estimatedSize: document.getElementById('estimatedSize'),
+      convertBtn: document.getElementById('convertBtn'),
+      convertBtnText: document.getElementById('convertBtnText'),
+      fallbackNotice: document.getElementById('fallbackNotice'),
+      useNativeFallbackBtn: document.getElementById('useNativeFallbackBtn'),
+      progressCard: document.getElementById('progressCard'),
+      progressPhase: document.getElementById('progressPhase'),
+      progressPercent: document.getElementById('progressPercent'),
+      progressBar: document.getElementById('progressBar'),
+      progressSubtext: document.getElementById('progressSubtext'),
+      cancelConvertBtn: document.getElementById('cancelConvertBtn'),
+      engineLog: document.getElementById('engineLog'),
+      resultSection: document.getElementById('resultSection'),
+      resultSummary: document.getElementById('resultSummary'),
+      tweakAgainBtn: document.getElementById('tweakAgainBtn'),
+      downloadLink: document.getElementById('downloadLink'),
+      statOriginal: document.getElementById('statOriginal'),
+      statConverted: document.getElementById('statConverted'),
+      statDelta: document.getElementById('statDelta'),
+      resultMediaContainer: document.getElementById('resultMediaContainer'),
+      historySection: document.getElementById('historySection'),
+      historyList: document.getElementById('historyList'),
+      clearHistoryBtn: document.getElementById('clearHistoryBtn'),
+      toast: document.getElementById('toast'),
+      toastInner: document.getElementById('toastInner'),
+    };
+
+    // ---------- Helpers ----------
+    function formatBytes(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), units.length - 1);
+      const val = bytes / Math.pow(1024, i);
+      return `${val >= 100 || i === 0 ? val.toFixed(0) : val.toFixed(1)} ${units[i]}`;
+    }
+
+    function formatTime(sec) {
+      if (!Number.isFinite(sec) || sec < 0) sec = 0;
+      const mins = Math.floor(sec / 60);
+      const rem = sec - mins * 60;
+      const s = rem < 10 ? `0${rem.toFixed(1)}` : rem.toFixed(1);
+      return `${mins}:${s}`;
+    }
+
+    // Aspect-ratio-preserving bounding-box scaler (never upscales, even dimensions for H.264/VP9)
+    function computeScaledDimensions(srcW, srcH, targetTier) {
+      if (!srcW || !srcH || targetTier === 'original') {
+        return { width: srcW || 0, height: srcH || 0, scaled: false };
+      }
+      const tier = Number(targetTier);
+      const longBox = tier === 720 ? 1280 : tier === 1080 ? 1920 : null;
+      const shortBox = tier;
+      let maxW, maxH;
+      if (longBox) {
+        if (srcW >= srcH) { maxW = longBox; maxH = shortBox; }
+        else { maxW = shortBox; maxH = longBox; }
+      } else {
+        maxW = Infinity; maxH = shortBox;
+      }
+      const scale = Math.min(maxW / srcW, maxH / srcH, 1);
+      const width = Math.max(2, Math.round((srcW * scale) / 2) * 2);
+      const height = Math.max(2, Math.round((srcH * scale) / 2) * 2);
+      return { width, height, scaled: scale < 0.999 };
+    }
+
+    // Kush Gauge formula: Bitrate (bps) = W × H × FPS × Motion Factor × 0.07
+    function computeKushBitrateBps(width, height, fps, motionFactor) {
+      if (!width || !height) return 2_500_000;
+      const f = Number.isFinite(fps) && fps > 0 ? fps : 30;
+      const m = Number.isFinite(motionFactor) && motionFactor > 0 ? motionFactor : 2;
+      return Math.max(150_000, Math.round(width * height * f * m * 0.07));
+    }
+
+    function getActiveVideoTarget() {
+      const targetTier = state.kushAuto ? state.autoResolution : state.resolution;
+      const dims = computeScaledDimensions(state.width, state.height, targetTier);
+      const fps = state.fps !== 'original' ? Number(state.fps) : state.kushFpsAssumption;
+      const kushBps = computeKushBitrateBps(dims.width, dims.height, fps, state.kushMotionFactor);
+      return { targetTier, dims, fps, kushBps };
+    }
+
+    // Load OpenCV.js (pinned 4.12.0). Never times out early for slow connections;
+    // only fails if the script genuinely errors out or runtime init throws.
+    function loadOpenCV() {
+      if (state.cvReady && window.cv && window.cv.Mat) return Promise.resolve(true);
+      if (state.cvFailed) return Promise.resolve(false);
+      if (state.cvLoading) {
+        return new Promise((resolve) => {
+          const check = setInterval(() => {
+            if (state.cvReady && window.cv && window.cv.Mat) { clearInterval(check); resolve(true); }
+            else if (state.cvFailed) { clearInterval(check); resolve(false); }
+          }, 150);
+        });
+      }
+      state.cvLoading = true;
+      return new Promise((resolve) => {
+        const cvMirrors = [
+          'https://cdn.jsdelivr.net/npm/@techstark/opencv-js@4.12.0-release.1/dist/opencv.min.js',
+          'https://unpkg.com/@techstark/opencv-js@4.12.0-release.1/dist/opencv.min.js',
+        ];
+        const tryMirror = (idx) => {
+          if (idx >= cvMirrors.length) {
+            state.cvLoading = false;
+            state.cvFailed = true;
+            resolve(false);
+            return;
+          }
+          const script = document.createElement('script');
+          script.src = cvMirrors[idx];
+          script.async = true;
+          script.onload = () => {
+            const waitMat = setInterval(() => {
+              if (window.cv && typeof window.cv.Mat === 'function') {
+                clearInterval(waitMat);
+                state.cvReady = true;
+                state.cvLoading = false;
+                resolve(true);
+              }
+            }, 100);
+          };
+          script.onerror = () => {
+            script.remove();
+            tryMirror(idx + 1);
+          };
+          document.head.appendChild(script);
+        };
+        tryMirror(0);
+      });
+    }
+
+    function median(arr) {
+      if (!arr.length) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function mapScoreToKushFactor(score) {
+      // score is combined normalized motion metric (approx 0..10+)
+      if (score < 1.3) return { factor: 1, label: 'Low' };
+      if (score > 4.2) return { factor: 4, label: 'High' };
+      return { factor: 2, label: 'Medium' };
+    }
+
+    async function analyzeVideoMotion(fileUrl, durationSec) {
+      if (!fileUrl || !Number.isFinite(durationSec) || durationSec < 0.25) return;
+      const token = ++state.motionScanToken;
+      state.kushMotionSource = 'scanning';
+      syncControlsUI();
+
+      // Use a hidden offscreen video element so user preview isn't disturbed
+      const probeVideo = document.createElement('video');
+      probeVideo.muted = true;
+      probeVideo.playsInline = true;
+      probeVideo.preload = 'auto';
+      probeVideo.src = fileUrl;
+
+      try {
+        await new Promise((res, rej) => {
+          probeVideo.onloadeddata = res;
+          probeVideo.onerror = () => rej(new Error('probe video failed'));
+        });
+      } catch (e) {
+        if (token !== state.motionScanToken) return;
+        state.kushMotionFactor = 2;
+        state.kushMotionLabel = 'Medium';
+        state.kushMotionSource = 'default';
+        syncControlsUI();
+        return;
+      }
+
+      if (token !== state.motionScanToken) return;
+
+      const W = 160;
+      const H = 90;
+      const canvas = document.createElement('canvas');
+      canvas.width = W;
+      canvas.height = H;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+      const seekAndGrab = (t) => new Promise((res, rej) => {
+        const clamped = Math.max(0, Math.min(durationSec - 0.04, t));
+        const onSeek = () => {
+          probeVideo.removeEventListener('seeked', onSeek);
+          try {
+            ctx.drawImage(probeVideo, 0, 0, W, H);
+            res(ctx.getImageData(0, 0, W, H));
+          } catch (err) { rej(err); }
+        };
+        probeVideo.addEventListener('seeked', onSeek);
+        probeVideo.currentTime = clamped;
+      });
+
+      const sampleCount = Math.min(6, Math.max(2, Math.floor(durationSec / 0.8)));
+      const gap = Math.min(0.14, Math.max(0.06, durationSec / 20));
+      const pairs = [];
+      for (let i = 0; i < sampleCount; i++) {
+        const baseT = ((i + 0.5) / sampleCount) * Math.max(0.1, durationSec - gap);
+        try {
+          const a = await seekAndGrab(baseT);
+          const b = await seekAndGrab(baseT + gap);
+          pairs.push([a, b]);
+        } catch (e) { /* skip unreadable sample */ }
+        if (token !== state.motionScanToken) return;
+      }
+
+      try {
+        probeVideo.pause();
+        probeVideo.removeAttribute('src');
+        probeVideo.load();
+      } catch (e) {}
+
+      if (!pairs.length) {
+        state.kushMotionFactor = 2;
+        state.kushMotionLabel = 'Medium';
+        state.kushMotionSource = 'default';
+        syncControlsUI();
+        return;
+      }
+
+      // OpenCV.js-only optical flow + grayscale absdiff analysis
+      const hasCV = await loadOpenCV();
+      if (token !== state.motionScanToken) return;
+
+      if (!hasCV || !window.cv || !window.cv.Mat) {
+        appendLog('OpenCV.js unavailable; keeping default motion factor (2).');
+        state.kushMotionFactor = 2;
+        state.kushMotionLabel = 'Medium';
+        state.kushMotionSource = 'unavailable';
+        syncControlsUI();
+        return;
+      }
+
+      const cv = window.cv;
+      const diffScores = [];
+      const flowScores = [];
+      let scanOk = false;
+
+      try {
+        for (const [imgA, imgB] of pairs) {
+          const matA = cv.matFromImageData(imgA);
+          const matB = cv.matFromImageData(imgB);
+          const grayA = new cv.Mat();
+          const grayB = new cv.Mat();
+          const absDiff = new cv.Mat();
+          try {
+            cv.cvtColor(matA, grayA, cv.COLOR_RGBA2GRAY);
+            cv.cvtColor(matB, grayB, cv.COLOR_RGBA2GRAY);
+            cv.absdiff(grayA, grayB, absDiff);
+            const meanDiff = cv.mean(absDiff)[0]; // 0..255
+
+            // Filter hard scene cuts (very high global diff)
+            if (meanDiff < 45) {
+              diffScores.push((meanDiff / 255) * 18);
+            }
+
+            // Sparse Lucas-Kanade optical flow magnitude
+            if (cv.goodFeaturesToTrack && cv.calcOpticalFlowPyrLK) {
+              const p0 = new cv.Mat();
+              const p1 = new cv.Mat();
+              const status = new cv.Mat();
+              const err = new cv.Mat();
+              try {
+                cv.goodFeaturesToTrack(grayA, p0, 40, 0.04, 7);
+                if (p0.rows > 0) {
+                  cv.calcOpticalFlowPyrLK(grayA, grayB, p0, p1, status, err);
+                  const mags = [];
+                  for (let k = 0; k < status.rows; k++) {
+                    if (status.data[k] === 1) {
+                      const dx = p1.data32F[k * 2] - p0.data32F[k * 2];
+                      const dy = p1.data32F[k * 2 + 1] - p0.data32F[k * 2 + 1];
+                      const dist = Math.hypot(dx, dy);
+                      if (dist < W * 0.35) mags.push(dist);
+                    }
+                  }
+                  if (mags.length) {
+                    const medFlow = median(mags) / (gap * 10);
+                    flowScores.push(medFlow * 1.4);
+                  }
+                }
+              } finally {
+                p0.delete(); p1.delete(); status.delete(); err.delete();
+              }
+            }
+          } finally {
+            matA.delete(); matB.delete(); grayA.delete(); grayB.delete(); absDiff.delete();
+          }
+        }
+
+        const dMed = diffScores.length ? median(diffScores) : 0;
+        const fMed = flowScores.length ? median(flowScores) : dMed;
+        const finalScore = flowScores.length ? (fMed * 0.65 + dMed * 0.35) : dMed;
+        const mapped = mapScoreToKushFactor(finalScore);
+        state.kushMotionFactor = mapped.factor;
+        state.kushMotionLabel = mapped.label;
+        state.kushMotionSource = 'opencv';
+        scanOk = true;
+        appendLog(`OpenCV motion scan: flow=${fMed.toFixed(2)}, diff=${dMed.toFixed(2)}, score=${finalScore.toFixed(2)} -> ${mapped.label} (${mapped.factor})`);
+      } catch (cvErr) {
+        appendLog(`OpenCV scan error: ${cvErr?.message || cvErr}`);
+      }
+
+      if (!scanOk) {
+        state.kushMotionFactor = 2;
+        state.kushMotionLabel = 'Medium';
+        state.kushMotionSource = 'unavailable';
+      }
+
+      if (token !== state.motionScanToken) return;
+      syncControlsUI();
+    }
+
+    function formatBitrate(bps) {
+      if (!bps || !Number.isFinite(bps)) return '—';
+      if (bps >= 1_000_000) return `${(bps / 1_000_000).toFixed(2)} Mbps`;
+      return `${Math.round(bps / 1000)} kbps`;
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      el.toastInner.textContent = msg;
+      el.toast.classList.remove('opacity-0', 'translate-y-2');
+      el.toast.classList.add('opacity-100', 'translate-y-0');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.toast.classList.add('opacity-0', 'translate-y-2');
+        el.toast.classList.remove('opacity-100', 'translate-y-0');
+      }, 2800);
+    }
+
+    function appendLog(line) {
+      state.logLines.push(line);
+      if (state.logLines.length > 100) state.logLines.shift();
+      el.engineLog.textContent = state.logLines.join('\n');
+      el.engineLog.scrollTop = el.engineLog.scrollHeight;
+    }
+
+    // ---------- Hardware Probe ----------
+    async function detectHardware() {
+      // Conservative safe thread cap (leaves room for UI & avoids FFmpeg.wasm pthread deadlocks)
+      hw.safeThreads = hw.cores <= 1 ? 1 : Math.min(Math.max(2, hw.cores - 1), 6);
+      state.threadLimit = hw.safeThreads;
+
+      // Test WebAssembly SIMD support
+      try {
+        hw.wasmSimd = WebAssembly.validate(new Uint8Array([
+          0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 1, 123, 3, 2, 1, 0, 10, 10, 1, 8, 0, 65, 0, 253, 15, 253, 98, 11
+        ]));
+      } catch (e) {
+        hw.wasmSimd = false;
+      }
+
+      // Probe hardware WebCodecs encoders
+      if (hw.webCodecs && typeof VideoEncoder.isConfigSupported === 'function') {
+        const probe = async (codec) => {
+          try {
+            const res = await VideoEncoder.isConfigSupported({
+              codec,
+              width: 1280,
+              height: 720,
+              bitrate: 2_500_000,
+              framerate: 30,
+              hardwareAcceleration: 'prefer-hardware',
+            });
+            return Boolean(res?.supported);
+          } catch (e) {
+            return false;
+          }
+        };
+        const [h264, vp9, av1] = await Promise.all([
+          probe('avc1.4d0028'),
+          probe('vp09.00.31.08'),
+          probe('av01.0.05M.08'),
+        ]);
+        hw.codecs = { h264, vp9, av1 };
+      }
+
+      // Update UI readouts
+      el.capCores.textContent = `${hw.cores} ${hw.cores === 1 ? 'thread' : 'threads'}${hw.wasmSimd ? ' (SIMD)' : ''}`;
+      el.capMemory.textContent = hw.memoryGB ? `~${hw.memoryGB} GB RAM` : 'Standard';
+      const codecBadges = [
+        hw.codecs.h264 ? 'H.264' : null,
+        hw.codecs.vp9 ? 'VP9' : null,
+        hw.codecs.av1 ? 'AV1' : null,
+      ].filter(Boolean);
+      el.capWebCodecs.textContent = codecBadges.length ? codecBadges.join(' · ') : (hw.webCodecs ? 'Software' : 'Unavailable');
+      el.capMT.textContent = hw.isolated ? 'Available' : 'Single-thread fallback';
+
+      el.threadSlider.max = String(Math.max(1, hw.cores));
+      el.threadSlider.value = String(state.threadLimit);
+      updateThreadLabel();
+
+      const summaryParts = [`${hw.cores}-core CPU`];
+      if (codecBadges.length) summaryParts.push(`GPU ${codecBadges.join('/')}`);
+      summaryParts.push(hw.isolated ? 'multi-thread ready' : 'single-thread compatible');
+      el.hardwareSummaryLine.textContent = `Detected: ${summaryParts.join(' · ')}.`;
+
+      el.headerChipText.textContent = codecBadges.length ? 'GPU + WASM' : (hw.isolated && hw.cores > 1 ? 'Multi-Core' : 'Universal');
+      updateEngineBadge();
+      syncControlsUI();
+    }
+
+    function updateThreadLabel() {
+      if (!hw.isolated || hw.cores <= 1) {
+        el.threadValueLabel.textContent = '1 thread (browser safe)';
+        el.threadSlider.disabled = true;
+        el.threadSlider.classList.add('opacity-50');
+      } else {
+        el.threadValueLabel.textContent = `${state.threadLimit} of ${hw.cores} threads`;
+        el.threadSlider.disabled = false;
+        el.threadSlider.classList.remove('opacity-50');
+      }
+    }
+
+    // Decide the smartest engine for the current job & settings
+    function resolveEnginePlan() {
+      const fmt = state.format;
+      const canWebCodecsFormat = (fmt === 'mp4' || fmt === 'webm' || fmt === 'mov') && !state.isAudioOnly;
+      const hasAnyGpuCodec = hw.codecs.h264 || hw.codecs.vp9 || hw.codecs.av1;
+
+      const activeCodec = state.kushAuto ? 'auto' : state.codec;
+      const codecOkForWebCodecs =
+        (fmt === 'mp4' || fmt === 'mov') ? (hw.codecs.h264 || (activeCodec === 'av1' && hw.codecs.av1)) :
+        (fmt === 'webm') ? (hw.codecs.vp9 || (activeCodec === 'av1' && hw.codecs.av1)) :
+        false;
+
+      if (state.engineMode === 'webcodecs') {
+        if (canWebCodecsFormat && hw.webCodecs) return { id: 'webcodecs', label: 'WebCodecs (GPU)' };
+        return { id: hw.isolated && hw.cores > 1 ? 'wasm-mt' : 'wasm-st', label: hw.isolated && hw.cores > 1 ? `FFmpeg MT (${state.threadLimit}c)` : 'FFmpeg Single-Thread' };
+      }
+      if (state.engineMode === 'wasm-mt') {
+        if (hw.isolated && hw.cores > 1) return { id: 'wasm-mt', label: `FFmpeg MT (${state.threadLimit}c)` };
+        return { id: 'wasm-st', label: 'FFmpeg ST (fallback)' };
+      }
+      if (state.engineMode === 'wasm-st') {
+        return { id: 'wasm-st', label: 'FFmpeg Single-Thread' };
+      }
+
+      // Auto (Smartest): Prefer GPU WebCodecs via Mediabunny for compatible video outputs
+      // Independent of FFmpeg.wasm — keeps GPU MP4/WebM/MOV working even if FFmpeg workers are blocked!
+      if (canWebCodecsFormat && hasAnyGpuCodec && codecOkForWebCodecs) {
+        return { id: 'webcodecs', label: 'Auto · WebCodecs GPU' };
+      }
+      if (hw.isolated && hw.cores > 1) {
+        return { id: 'wasm-mt', label: `Auto · FFmpeg MT (${state.threadLimit}c)` };
+      }
+      return { id: 'wasm-st', label: 'Auto · FFmpeg ST' };
+    }
+
+    function updateEngineBadge(overrideStatus, overrideLabel) {
+      if (overrideStatus === 'loading') {
+        el.engineDot.className = 'w-2 h-2 rounded-full bg-[#0071E3] animate-pulse';
+        el.engineLabel.textContent = overrideLabel || 'Loading engine…';
+        el.engineLabelShort.textContent = 'Loading';
+        el.modalEngineStatus.textContent = overrideLabel || 'Loading…';
+        return;
+      }
+      if (overrideStatus === 'error') {
+        el.engineDot.className = 'w-2 h-2 rounded-full bg-red-500';
+        el.engineLabel.textContent = overrideLabel || 'Engine fallback';
+        el.engineLabelShort.textContent = 'Fallback';
+        el.modalEngineStatus.textContent = overrideLabel || 'Blocked';
+        return;
+      }
+
+      const plan = resolveEnginePlan();
+      el.engineDot.className = 'w-2 h-2 rounded-full bg-[#34C759]';
+      el.engineLabel.textContent = plan.label;
+      el.engineLabelShort.textContent = plan.id === 'webcodecs' ? 'GPU' : (plan.id === 'wasm-mt' ? `${state.threadLimit}c` : 'ST');
+      if (state.ffmpegLoaded) {
+        const tag = state.ffmpegCoreType === 'mt' ? `Multi-Thread (${state.threadLimit}c)` : 'Single-Thread';
+        el.modalEngineStatus.textContent = `Loaded (${tag})`;
+        el.preloadBtn.textContent = 'FFmpeg ready';
+        el.preloadBtn.disabled = true;
+        el.modalLoadEngineBtn.textContent = `Loaded (${tag})`;
+      } else {
+        el.modalEngineStatus.textContent = 'Loads on demand';
+      }
+    }
+
+    // ---------- Theme ----------
+    function initTheme() {
+      let saved = null;
+      try { saved = localStorage.getItem('vc_theme'); } catch (e) {}
+      if (saved === 'dark') document.documentElement.classList.add('dark');
+    }
+    el.themeToggle.addEventListener('click', () => {
+      const isDark = document.documentElement.classList.toggle('dark');
+      try { localStorage.setItem('vc_theme', isDark ? 'dark' : 'light'); } catch (e) {}
+    });
+
+    // ---------- Engine Loaders ----------
+    async function ensureMediabunnyLoaded() {
+      if (state.mediabunny) return state.mediabunny;
+      updateProgress('Loading WebCodecs engine (Mediabunny)…', 10);
+      const mbMirrors = [
+        'https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/+esm',
+        'https://unpkg.com/mediabunny@1.66.5/+esm',
+      ];
+      for (const url of mbMirrors) {
+        try {
+          const mod = await import(url);
+          state.mediabunny = mod;
+          appendLog('Mediabunny v1.66.5 loaded for hardware WebCodecs.');
+          return mod;
+        } catch (err) {
+          appendLog(`Mediabunny mirror skipped (${url}): ${err?.message || err}`);
+        }
+      }
+      return null;
+    }
+
+    async function ensureFFmpegLoaded(preferMultiThread) {
+      const wantMT = Boolean(preferMultiThread && hw.isolated && hw.cores > 1);
+      const targetType = wantMT ? 'mt' : 'st';
+
+      if (state.ffmpegLoaded && state.ffmpeg && state.ffmpegCoreType === targetType) return true;
+      if (state.ffmpeg && state.ffmpegCoreType !== targetType) {
+        try { state.ffmpeg.terminate(); } catch (e) {}
+        state.ffmpeg = null;
+        state.ffmpegLoaded = false;
+      }
+      if (state.ffmpegLoading) {
+        while (state.ffmpegLoading) await new Promise(r => setTimeout(r, 150));
+        return state.ffmpegLoaded;
+      }
+
+      const loadExtScript = (src) => new Promise((res, rej) => {
+        const sc = document.createElement('script');
+        sc.src = src;
+        sc.async = true;
+        sc.onload = res;
+        sc.onerror = rej;
+        document.head.appendChild(sc);
+      });
+
+      if (!window.FFmpegWASM || !window.FFmpegUtil) {
+        try {
+          if (!window.FFmpegWASM) await loadExtScript('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
+          if (!window.FFmpegUtil) await loadExtScript('https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js');
+        } catch (e) {}
+      }
+
+      if (!window.FFmpegWASM || !window.FFmpegUtil) {
+        state.ffmpegFailed = true;
+        updateEngineBadge('error', 'Engine unavailable');
+        el.fallbackNotice.classList.remove('hidden');
+        return false;
+      }
+
+      state.ffmpegLoading = true;
+      state.ffmpegFailed = false;
+      updateEngineBadge('loading', wantMT ? 'Loading Multi-Core…' : 'Loading FFmpeg ST…');
+      updateProgress(wantMT ? 'Loading Multi-Core FFmpeg.wasm…' : 'Loading Single-Thread FFmpeg.wasm…', 8);
+
+      const loadCore = async (coreType) => {
+        const { FFmpeg } = window.FFmpegWASM;
+        const { toBlobURL } = window.FFmpegUtil;
+        const ffmpeg = new FFmpeg();
+        ffmpeg.on('log', ({ message }) => appendLog(message));
+        ffmpeg.on('progress', ({ progress }) => {
+          if (state.converting && Number.isFinite(progress)) {
+            const pct = Math.max(5, Math.min(99, Math.round(progress * 100)));
+            el.progressBar.style.width = `${pct}%`;
+            el.progressPercent.textContent = `${pct}%`;
+          }
+        });
+
+        const corePkg = coreType === 'mt' ? '@ffmpeg/core-mt@0.12.10' : '@ffmpeg/core@0.12.10';
+        const cdnPairs = [
+          {
+            base: `https://cdn.jsdelivr.net/npm/${corePkg}/dist/umd`,
+            worker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd',
+          },
+          {
+            base: `https://unpkg.com/${corePkg}/dist/umd`,
+            worker: 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd',
+          },
+        ];
+
+        const withTimeout = (promise, ms, msg) => Promise.race([
+          promise,
+          new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms)),
+        ]);
+
+        let lastErr = null;
+        for (const mirror of cdnPairs) {
+          try {
+            const host = mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr';
+            setBootStep('ffmpeg', 'loading', `Fetching (${host})…`);
+            const coreURL = await withTimeout(
+              toBlobURL(`${mirror.base}/ffmpeg-core.js`, 'text/javascript'),
+              15000,
+              `Timed out fetching ffmpeg-core.js from ${host}`
+            );
+            updateProgress(`Downloading FFmpeg core (${host})…`, 25);
+            const wasmURL = await withTimeout(
+              toBlobURL(`${mirror.base}/ffmpeg-core.wasm`, 'application/wasm'),
+              25000,
+              `Timed out fetching ffmpeg-core.wasm from ${host}`
+            );
+            const loadOpts = { coreURL, wasmURL };
+            if (coreType === 'mt') {
+              loadOpts.workerURL = await withTimeout(
+                toBlobURL(`${mirror.base}/ffmpeg-core.worker.js`, 'text/javascript'),
+                15000,
+                `Timed out fetching ffmpeg-core.worker.js from ${host}`
+              );
+            }
+            if (location.protocol !== 'file:') {
+              try {
+                loadOpts.classWorkerURL = await withTimeout(
+                  toBlobURL(`${mirror.worker}/814.ffmpeg.js`, 'text/javascript'),
+                  10000,
+                  'Timed out fetching worker script'
+                );
+              } catch (e) {}
+            }
+            setBootStep('ffmpeg', 'loading', 'Starting worker…');
+            await withTimeout(
+              ffmpeg.load(loadOpts),
+              15000,
+              'FFmpeg worker did not respond (blocked by browser or origin)'
+            );
+            return ffmpeg;
+          } catch (err) {
+            lastErr = err;
+            appendLog(`FFmpeg mirror fallback (${mirror.base}): ${err?.message || err}`);
+          }
+        }
+        throw lastErr || new Error('All FFmpeg CDN mirrors failed');
+      };
+
+      try {
+        const ffmpeg = await loadCore(targetType);
+        state.ffmpeg = ffmpeg;
+        state.ffmpegCoreType = targetType;
+        state.ffmpegLoaded = true;
+        state.ffmpegLoading = false;
+        el.fallbackNotice.classList.add('hidden');
+        appendLog(`FFmpeg.wasm ${targetType === 'mt' ? 'multi-thread' : 'single-thread'} core loaded.`);
+        updateEngineBadge();
+        return true;
+      } catch (err) {
+        appendLog(`Core (${targetType}) failed: ${err?.message || err}`);
+        if (targetType === 'mt') {
+          appendLog('Falling back automatically to universal single-thread core…');
+          try {
+            const ffmpegST = await loadCore('st');
+            state.ffmpeg = ffmpegST;
+            state.ffmpegCoreType = 'st';
+            state.ffmpegLoaded = true;
+            state.ffmpegLoading = false;
+            el.fallbackNotice.classList.add('hidden');
+            updateEngineBadge();
+            return true;
+          } catch (stErr) {
+            appendLog(`Single-thread fallback failed: ${stErr?.message || stErr}`);
+          }
+        }
+        state.ffmpegLoading = false;
+        state.ffmpegFailed = true;
+        updateEngineBadge('error', 'Engine blocked');
+        el.fallbackNotice.classList.remove('hidden');
+        return false;
+      }
+    }
+
+    // ---------- File Handling ----------
+    function handleFile(file) {
+      if (!file) return;
+      if (state.fileUrl) URL.revokeObjectURL(state.fileUrl);
+
+      state.file = file;
+      state.fileUrl = URL.createObjectURL(file);
+      state.isAudioOnly = file.type.startsWith('audio/');
+      state.duration = 0;
+      state.width = 0;
+      state.height = 0;
+      state.trimStart = 0;
+      state.trimEnd = 0;
+
+      el.heroHeader.classList.add('hidden');
+      el.dropSection.classList.add('hidden');
+      el.workspaceSection.classList.remove('hidden');
+      el.resultSection.classList.add('hidden');
+      el.progressCard.classList.add('hidden');
+      el.fileName.textContent = file.name;
+      el.fileMeta.textContent = `${formatBytes(file.size)} · Reading metadata…`;
+
+      if (state.isAudioOnly) {
+        el.previewVideo.classList.add('hidden');
+        el.audioOnlyOverlay.classList.remove('hidden');
+        el.audioOnlyOverlay.classList.add('flex');
+        state.format = 'mp3';
+      } else {
+        el.previewVideo.classList.remove('hidden');
+        el.audioOnlyOverlay.classList.add('hidden');
+        el.audioOnlyOverlay.classList.remove('flex');
+        if (state.format === 'mp3') state.format = 'mp4';
+      }
+
+      el.previewVideo.src = state.fileUrl;
+      el.previewVideo.load();
+
+      el.previewVideo.onloadedmetadata = () => {
+        const d = Number.isFinite(el.previewVideo.duration) ? el.previewVideo.duration : 0;
+        state.duration = d;
+        state.width = el.previewVideo.videoWidth || 0;
+        state.height = el.previewVideo.videoHeight || 0;
+        state.trimStart = 0;
+        state.trimEnd = d;
+
+        const maxD = Math.max(d, 0.1);
+        el.trimStartRange.max = maxD.toFixed(1);
+        el.trimEndRange.max = maxD.toFixed(1);
+        el.trimStartRange.value = 0;
+        el.trimEndRange.value = maxD.toFixed(1);
+        el.trimStartInput.max = maxD.toFixed(1);
+        el.trimEndInput.max = maxD.toFixed(1);
+        el.trimStartInput.value = '0.0';
+        el.trimEndInput.value = maxD.toFixed(1);
+
+        const parts = [formatBytes(file.size)];
+        if (state.width && state.height) parts.push(`${state.width}×${state.height}`);
+        if (d > 0) parts.push(formatTime(d));
+        if (file.type) parts.push(file.type.split('/')[1].toUpperCase());
+        el.fileMeta.textContent = parts.join(' · ');
+
+        updateTrimUI();
+        buildSmartRecommendation();
+        syncControlsUI();
+        if (!state.isAudioOnly && d >= 0.25) {
+          analyzeVideoMotion(state.fileUrl, d);
+        }
+      };
+
+      el.previewVideo.onerror = () => {
+        el.fileMeta.textContent = `${formatBytes(file.size)} · Preview unavailable (you can still convert)`;
+        state.duration = 0;
+        updateTrimUI();
+        buildSmartRecommendation();
+        syncControlsUI();
+      };
+    }
+
+    function buildSmartRecommendation() {
+      const sizeMB = state.file ? state.file.size / (1024 * 1024) : 0;
+      const d = state.duration;
+      const w = state.width;
+
+      if (state.isAudioOnly) {
+        state.smartPreset = { format: 'mp3', quality: 2, resolution: 'original', fps: 'original', codec: 'auto', mute: false };
+        el.smartTipTitle.textContent = 'Clean MP3 export';
+        el.smartTipDesc.textContent = 'Universal 192 kbps MP3 runs fast on any CPU.';
+      } else if (d > 0 && d <= 8 && sizeMB <= 25) {
+        state.smartPreset = { format: 'gif', quality: 2, resolution: '480', fps: '15', codec: 'auto', mute: true };
+        el.smartTipTitle.textContent = 'Great for an animated GIF';
+        el.smartTipDesc.textContent = `Short ${formatTime(d)} clip. 480p at 15 fps keeps it crisp and lightweight.`;
+      } else if (w >= 1920 || sizeMB > 30) {
+        const useAv1 = hw.codecs.av1 && sizeMB > 80;
+        state.smartPreset = { format: 'mp4', quality: 2, resolution: '720', fps: '30', codec: useAv1 ? 'av1' : 'h264', mute: false };
+        el.smartTipTitle.textContent = useAv1 ? 'Shrink fast with GPU AV1' : 'Shrink for easy sharing';
+        el.smartTipDesc.textContent = `Large file (${sizeMB.toFixed(1)} MB). Downscaling to 720p ${useAv1 ? 'AV1' : 'H.264'} cuts size sharply.`;
+      } else {
+        state.smartPreset = { format: 'mp4', quality: 2, resolution: 'original', fps: 'original', codec: 'auto', mute: false };
+        el.smartTipTitle.textContent = hw.codecs.h264 ? 'GPU-accelerated MP4 ready' : 'Balanced MP4 output';
+        el.smartTipDesc.textContent = hw.codecs.h264
+          ? 'Your browser supports hardware H.264 encoding via WebCodecs.'
+          : 'Universal H.264 MP4 works across every processor and player.';
+      }
+    }
+
+    // ---------- Trim UI ----------
+    function updateTrimUI() {
+      const d = state.duration || 0;
+      if (d > 0) {
+        const leftPct = (state.trimStart / d) * 100;
+        const rightPct = 100 - (state.trimEnd / d) * 100;
+        el.trimSelectionBar.style.left = `${Math.max(0, leftPct)}%`;
+        el.trimSelectionBar.style.right = `${Math.max(0, rightPct)}%`;
+        el.trimDurationBadge.textContent = `${formatTime(state.trimStart)} → ${formatTime(state.trimEnd)} (${formatTime(Math.max(0, state.trimEnd - state.trimStart))})`;
+      } else {
+        el.trimSelectionBar.style.left = '0%';
+        el.trimSelectionBar.style.right = '0%';
+        el.trimDurationBadge.textContent = 'Full clip';
+      }
+      updateEstimatedSize();
+    }
+
+    function setTrimStart(val) {
+      val = Math.max(0, Math.min(val, Math.max(0, state.trimEnd - 0.1)));
+      state.trimStart = val;
+      el.trimStartRange.value = val;
+      el.trimStartInput.value = val.toFixed(1);
+      updateTrimUI();
+    }
+
+    function setTrimEnd(val) {
+      const max = state.duration || 10;
+      val = Math.min(max, Math.max(val, Math.min(max, state.trimStart + 0.1)));
+      state.trimEnd = val;
+      el.trimEndRange.value = val;
+      el.trimEndInput.value = val.toFixed(1);
+      updateTrimUI();
+    }
+
+    el.trimStartRange.addEventListener('input', e => setTrimStart(parseFloat(e.target.value) || 0));
+    el.trimEndRange.addEventListener('input', e => setTrimEnd(parseFloat(e.target.value) || 0));
+    el.trimStartInput.addEventListener('change', e => setTrimStart(parseFloat(e.target.value) || 0));
+    el.trimEndInput.addEventListener('change', e => setTrimEnd(parseFloat(e.target.value) || 0));
+    el.setStartNowBtn.addEventListener('click', () => {
+      if (state.duration > 0) setTrimStart(el.previewVideo.currentTime || 0);
+    });
+    el.setEndNowBtn.addEventListener('click', () => {
+      if (state.duration > 0) setTrimEnd(el.previewVideo.currentTime || state.duration);
+    });
+
+    // ---------- Controls Sync ----------
+    function syncControlsUI() {
+      const fmtBtns = el.formatGroup.querySelectorAll('button[data-format]');
+      fmtBtns.forEach(b => b.classList.toggle('active', b.dataset.format === state.format));
+
+      const modeBtns = el.engineModeGroup.querySelectorAll('button[data-mode]');
+      modeBtns.forEach(b => b.classList.toggle('active', b.dataset.mode === state.engineMode));
+
+      const isAudio = state.format === 'mp3';
+      const isGif = state.format === 'gif';
+
+      el.kushAutoToggle.setAttribute('aria-checked', String(state.kushAuto));
+      const resBtns = el.autoResGroup.querySelectorAll('button[data-res]');
+      resBtns.forEach(b => b.classList.toggle('active', b.dataset.res === state.autoResolution));
+
+      // When Auto (Kush Gauge) is ON, hide all unrelated manual settings & smart tip card
+      el.autoResSection.classList.toggle('hidden', !state.kushAuto || isAudio);
+      el.manualSettingsSection.classList.toggle('hidden', state.kushAuto);
+      if (el.smartTipCard) el.smartTipCard.classList.toggle('hidden', state.kushAuto);
+
+      el.videoOptionsSection.classList.toggle('hidden', isAudio);
+      el.codecRow.classList.toggle('hidden', isAudio || isGif);
+      el.muteSection.classList.toggle('hidden', isAudio || isGif);
+      el.qualitySection.classList.toggle('hidden', isGif);
+
+      // Update Kush Gauge readouts
+      el.autoDimsRow.classList.toggle('hidden', !state.kushAuto || isAudio);
+      el.autoMotionRow.classList.toggle('hidden', !state.kushAuto || isAudio || isGif);
+      el.autoBitrateRow.classList.toggle('hidden', !state.kushAuto || isAudio || isGif);
+      if (state.kushAuto && !isAudio) {
+        const { dims, fps, kushBps } = getActiveVideoTarget();
+        if (state.kushMotionSource === 'scanning') {
+          el.autoMotionValue.textContent = 'Scanning…';
+        } else {
+          const srcTag = state.kushMotionSource === 'opencv' ? 'OpenCV' : state.kushMotionSource === 'unavailable' ? 'OpenCV offline' : 'Default';
+          el.autoMotionValue.textContent = `${state.kushMotionLabel} (${state.kushMotionFactor}) · ${srcTag}`;
+        }
+        if (state.width && state.height) {
+          el.autoDimsValue.textContent = dims.scaled
+            ? `${state.width}×${state.height} → ${dims.width}×${dims.height}`
+            : `${dims.width}×${dims.height} (kept)`;
+          el.autoBitrateValue.textContent = `${formatBitrate(kushBps)} (${fps} fps)`;
+        } else {
+          el.autoDimsValue.textContent = `Fit ${state.autoResolution}p`;
+          el.autoBitrateValue.textContent = 'Calculated on load';
+        }
+      }
+
+      el.qualitySlider.value = state.quality;
+      el.qualityLabel.textContent = state.quality === 1 ? 'Smallest' : state.quality === 3 ? 'High' : 'Balanced';
+      el.resolutionSelect.value = state.resolution;
+      el.fpsSelect.value = state.fps;
+      el.codecSelect.value = state.codec;
+      el.muteToggle.setAttribute('aria-checked', String(state.mute));
+
+      // Codec hint
+      if (state.codec === 'auto') {
+        el.codecHint.textContent = state.format === 'webm' ? 'VP9 auto' : 'H.264 auto';
+      } else if (state.codec === 'av1') {
+        el.codecHint.textContent = hw.codecs.av1 ? 'GPU accelerated' : 'CPU software (slower)';
+      } else if (state.codec === 'vp9') {
+        el.codecHint.textContent = hw.codecs.vp9 ? 'GPU accelerated' : 'CPU software';
+      } else {
+        el.codecHint.textContent = hw.codecs.h264 ? 'GPU accelerated' : 'Universal CPU';
+      }
+
+      const plan = resolveEnginePlan();
+      el.plannedEngineLink.textContent = plan.label;
+      el.convertBtnText.textContent = `Convert to ${state.format.toUpperCase()}`;
+      const hideFallbackBanner = plan.id === 'webcodecs' && !state.ffmpegFailed;
+      if (hideFallbackBanner) el.fallbackNotice.classList.add('hidden');
+      updateEngineBadge();
+      updateEstimatedSize();
+    }
+
+    function updateEstimatedSize() {
+      if (!state.file) {
+        el.estimatedSize.textContent = '—';
+        return;
+      }
+      const d = state.duration || 10;
+      const clipLen = state.duration > 0 ? Math.max(0.1, state.trimEnd - state.trimStart) : d;
+      const trimFactor = d > 0 ? Math.min(1, clipLen / d) : 1;
+
+      if (state.format === 'mp3') {
+        const kbps = state.quality === 1 ? 128 : state.quality === 3 ? 320 : 192;
+        el.estimatedSize.textContent = `~${formatBytes((kbps * 1000 / 8) * clipLen)}`;
+        return;
+      }
+      if (state.format === 'gif') {
+        const scale = state.resolution === '360' ? 0.45 : state.resolution === '480' ? 0.7 : state.resolution === '720' ? 1.1 : 1.3;
+        const fpsVal = state.fps === 'original' ? 12 : Number(state.fps);
+        const est = clipLen * (fpsVal / 12) * 320 * 1024 * scale;
+        el.estimatedSize.textContent = `~${formatBytes(est)}`;
+        return;
+      }
+      if (state.kushAuto && !state.isAudioOnly) {
+        const { kushBps } = getActiveVideoTarget();
+        const audioBps = state.mute ? 0 : 128_000;
+        const estBytes = Math.max(40000, ((kushBps + audioBps) / 8) * clipLen);
+        el.estimatedSize.textContent = `~${formatBytes(estBytes)}`;
+        return;
+      }
+      const qualityFactor = state.quality === 1 ? 0.42 : state.quality === 3 ? 0.98 : 0.68;
+      let resFactor = 1;
+      if (state.resolution !== 'original' && state.height > 0) {
+        const target = Number(state.resolution);
+        if (target < state.height) resFactor = Math.max(0.25, (target / state.height) ** 1.45);
+      }
+      const codecFactor = state.codec === 'av1' ? 0.62 : (state.codec === 'vp9' || state.format === 'webm') ? 0.8 : 1;
+      const muteFactor = state.mute ? 0.9 : 1;
+      const estBytes = Math.max(40000, state.file.size * trimFactor * qualityFactor * resFactor * codecFactor * muteFactor);
+      el.estimatedSize.textContent = `~${formatBytes(estBytes)}`;
+    }
+
+    // ---------- Progress Helpers ----------
+    function updateProgress(phase, pct) {
+      el.progressPhase.textContent = phase;
+      if (typeof pct === 'number') {
+        el.progressBar.style.width = `${Math.max(0, Math.min(100, pct))}%`;
+        el.progressPercent.textContent = `${Math.round(pct)}%`;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      state.startTimeMs = Date.now();
+      el.progressSubtext.textContent = '0.0s elapsed';
+      state.timerInterval = setInterval(() => {
+        const sec = (Date.now() - state.startTimeMs) / 1000;
+        el.progressSubtext.textContent = `${sec.toFixed(1)}s elapsed`;
+      }, 200);
+    }
+
+    function stopTimer() {
+      if (state.timerInterval) {
+        clearInterval(state.timerInterval);
+        state.timerInterval = null;
+      }
+    }
+
+    function buildOutputName(ext) {
+      const raw = state.file ? state.file.name : 'video';
+      const base = raw.replace(/\.[^/.]+$/, '');
+      return `${base}-converted.${ext}`;
+    }
+
+    // ---------- Unified Adaptive Conversion Dispatcher ----------
+    async function runConversion() {
+      if (!state.file || state.converting) return;
+
+      state.converting = true;
+      state.cancelRequested = false;
+      state.logLines = [];
+      el.engineLog.textContent = '';
+      el.convertBtn.disabled = true;
+      el.resultSection.classList.add('hidden');
+      el.progressCard.classList.remove('hidden');
+      startTimer();
+
+      const plan = resolveEnginePlan();
+      appendLog(`Engine plan: ${plan.label} (${hw.cores} cores, isolated=${hw.isolated}, webcodecs=${hw.webCodecs})`);
+
+      try {
+        // Tier 1: Hardware-accelerated WebCodecs via Mediabunny
+        if (plan.id === 'webcodecs') {
+          const ok = await tryMediabunnyConversion();
+          if (ok || state.cancelRequested) {
+            return;
+          }
+          appendLog('Switching seamlessly to FFmpeg.wasm fallback…');
+        }
+
+        // Tier 2 / 3: FFmpeg.wasm (Multi-Thread or Universal Single-Thread)
+        const preferMT = plan.id === 'wasm-mt' || (state.engineMode === 'auto' && hw.isolated && hw.cores > 1);
+        await runFFmpegConversion(preferMT);
+      } finally {
+        finishConversionUI();
+      }
+    }
+
+    // Tier 1 Implementation: Mediabunny + WebCodecs GPU
+    async function tryMediabunnyConversion() {
+      const mb = await ensureMediabunnyLoaded();
+      if (!mb || state.cancelRequested) return false;
+
+      const { Input, Output, Conversion, ALL_FORMATS, BlobSource, BufferTarget, Mp4OutputFormat, MovOutputFormat, WebMOutputFormat } = mb;
+      if (!Input || !Output || !Conversion || !ALL_FORMATS) return false;
+
+      try {
+        updateProgress('Initializing GPU WebCodecs pipeline…', 15);
+        const input = new Input({ source: new BlobSource(state.file), formats: ALL_FORMATS });
+
+        const outFmt = state.format === 'webm'
+          ? new WebMOutputFormat()
+          : state.format === 'mov'
+            ? new MovOutputFormat()
+            : new Mp4OutputFormat({ fastStart: 'in-memory' });
+
+        const target = new BufferTarget();
+        const output = new Output({ format: outFmt, target });
+
+        const videoOpts = {};
+        const { dims, kushBps } = getActiveVideoTarget();
+        if (state.kushAuto && dims.width && dims.height) {
+          videoOpts.width = dims.width;
+          videoOpts.height = dims.height;
+        } else if (state.resolution !== 'original') {
+          if (dims.width && dims.height) {
+            videoOpts.width = dims.width;
+            videoOpts.height = dims.height;
+          } else {
+            videoOpts.height = Number(state.resolution);
+          }
+        }
+        if (state.fps !== 'original') {
+          videoOpts.frameRate = Number(state.fps);
+        }
+        const activeCodecSetting = state.kushAuto ? 'auto' : state.codec;
+        const effectiveCodec = activeCodecSetting === 'auto'
+          ? (state.format === 'webm' ? 'vp9' : 'avc')
+          : (activeCodecSetting === 'h264' ? 'avc' : activeCodecSetting);
+        videoOpts.codec = effectiveCodec;
+
+        const bps = state.kushAuto
+          ? kushBps
+          : (state.quality === 1 ? 1_200_000 : state.quality === 3 ? 6_000_000 : 2_800_000);
+        videoOpts.bitrate = bps;
+        if (state.kushAuto) {
+          appendLog(`Kush Gauge target: ${dims.width || '?'}×${dims.height || '?'} @ ${formatBitrate(kushBps)}`);
+        }
+
+        const hasTrim = state.duration > 0 && (state.trimStart > 0.05 || state.trimEnd < state.duration - 0.1);
+        const convOpts = {
+          input,
+          output,
+          video: videoOpts,
+          audio: state.mute ? { discard: true } : undefined,
+          trim: hasTrim ? { start: state.trimStart, end: state.trimEnd } : undefined,
+        };
+
+        const conversion = await Conversion.init(convOpts);
+        if (!conversion.isValid) {
+          appendLog('Mediabunny reported unsupported track/codec combination — using FFmpeg.wasm.');
+          return false;
+        }
+
+        conversion.onProgress = (progress) => {
+          if (state.converting && Number.isFinite(progress)) {
+            const pct = Math.max(5, Math.min(99, Math.round(progress * 100)));
+            updateProgress(`Encoding on GPU (WebCodecs)…`, pct);
+          }
+        };
+
+        await conversion.execute();
+        if (state.cancelRequested) return true;
+
+        const mimeMap = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime' };
+        const blob = new Blob([target.buffer], { type: mimeMap[state.format] || 'video/mp4' });
+        showResult(blob, state.format, 'WebCodecs (GPU)');
+        return true;
+      } catch (err) {
+        appendLog(`WebCodecs path error: ${err?.message || err}`);
+        return false;
+      }
+    }
+
+    // Tier 2/3 Implementation: FFmpeg.wasm (Multi-Core or Single-Thread)
+    async function runFFmpegConversion(preferMT) {
+      const loaded = await ensureFFmpegLoaded(preferMT);
+      if (!loaded || state.cancelRequested) return;
+
+      const ffmpeg = state.ffmpeg;
+      const { fetchFile } = window.FFmpegUtil;
+      const isMT = state.ffmpegCoreType === 'mt';
+      const engineTag = isMT ? `FFmpeg MT (${state.threadLimit} threads)` : 'FFmpeg Single-Thread';
+
+      const rawExt = state.file.name.includes('.') ? state.file.name.split('.').pop().toLowerCase() : 'mp4';
+      const ext = rawExt.replace(/[^a-z0-9]/g, '') || 'mp4';
+      const inputName = `input.${ext}`;
+      const outputExt = state.format;
+      const outputName = `output.${outputExt}`;
+
+      try {
+        updateProgress('Reading file into memory…', 5);
+        await ffmpeg.writeFile(inputName, await fetchFile(state.file));
+
+        const args = [];
+        const hasTrim = state.duration > 0 && (state.trimStart > 0.05 || state.trimEnd < state.duration - 0.1);
+        if (hasTrim) args.push('-ss', state.trimStart.toFixed(2));
+        args.push('-i', inputName);
+        if (hasTrim) args.push('-t', Math.max(0.1, state.trimEnd - state.trimStart).toFixed(2));
+
+        // Explicit deadlock-safe thread count for multi-core WASM
+        if (isMT) {
+          args.push('-threads', String(state.threadLimit));
+        }
+
+        const { dims, kushBps } = getActiveVideoTarget();
+        const kushKbps = Math.max(150, Math.round(kushBps / 1000));
+        const vfParts = [];
+
+        if (outputExt !== 'mp3' && outputExt !== 'gif') {
+          if (dims.width && dims.height && dims.scaled) {
+            vfParts.push(`scale=${dims.width}:${dims.height}`);
+          } else if (!dims.width && (state.kushAuto || state.resolution !== 'original')) {
+            const boxH = Number(state.kushAuto ? state.autoResolution : state.resolution);
+            const boxW = boxH === 720 ? 1280 : 1920;
+            vfParts.push(`scale='min(${boxW},iw)':'min(${boxH},ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`);
+          }
+        }
+
+        if (outputExt === 'mp3') {
+          const br = state.kushAuto ? '192k' : (state.quality === 1 ? '128k' : state.quality === 3 ? '320k' : '192k');
+          args.push('-vn', '-c:a', 'libmp3lame', '-b:a', br);
+        } else if (outputExt === 'gif') {
+          const gifFps = state.fps === 'original' ? 12 : Math.min(20, Number(state.fps));
+          vfParts.unshift(`fps=${gifFps}`);
+          if (dims.width && dims.height && dims.scaled) {
+            vfParts.push(`scale=${dims.width}:${dims.height}:flags=lanczos`);
+          } else {
+            vfParts.push('scale=480:-2:flags=lanczos');
+          }
+          args.push('-vf', vfParts.join(','), '-loop', '0');
+        } else if (outputExt === 'webm' || state.codec === 'vp9') {
+          if (state.fps !== 'original') vfParts.push(`fps=${state.fps}`);
+          if (vfParts.length) args.push('-vf', vfParts.join(','));
+          if (state.kushAuto) {
+            args.push('-c:v', 'libvpx', '-b:v', `${kushKbps}k`, '-maxrate', `${Math.round(kushKbps * 1.3)}k`, '-bufsize', `${Math.round(kushKbps * 2)}k`);
+            appendLog(`Kush Gauge WebM target: ${dims.width || '?'}×${dims.height || '?'} @ ${kushKbps} kbps`);
+          } else {
+            const crf = state.quality === 1 ? '38' : state.quality === 3 ? '24' : '32';
+            args.push('-c:v', 'libvpx', '-crf', crf, '-b:v', '0');
+          }
+          if (state.mute) args.push('-an');
+          else args.push('-c:a', outputExt === 'webm' ? 'libvorbis' : 'aac', '-q:a', '4');
+        } else {
+          const preset = state.kushAuto ? 'veryfast' : (state.quality === 3 ? 'fast' : 'veryfast');
+          if (state.fps !== 'original') vfParts.push(`fps=${state.fps}`);
+          if (vfParts.length) args.push('-vf', vfParts.join(','));
+          if (state.kushAuto) {
+            args.push('-c:v', 'libx264', '-preset', preset, '-b:v', `${kushKbps}k`, '-maxrate', `${Math.round(kushKbps * 1.3)}k`, '-bufsize', `${Math.round(kushKbps * 2)}k`, '-pix_fmt', 'yuv420p');
+            appendLog(`Kush Gauge target: ${dims.width || '?'}×${dims.height || '?'} @ ${kushKbps} kbps`);
+          } else {
+            const crf = state.codec === 'av1'
+              ? (state.quality === 1 ? '38' : state.quality === 3 ? '26' : '32')
+              : (state.quality === 1 ? '30' : state.quality === 3 ? '20' : '25');
+            args.push('-c:v', 'libx264', '-preset', preset, '-crf', crf, '-pix_fmt', 'yuv420p');
+            if (state.codec === 'av1') appendLog('Note: Using optimized H.264 encoder for broad WASM compatibility.');
+          }
+          if (outputExt === 'mp4') args.push('-movflags', '+faststart');
+          if (state.mute) args.push('-an');
+          else args.push('-c:a', 'aac', '-b:a', '128k');
+        }
+
+        args.push('-y', outputName);
+        appendLog(`$ ffmpeg ${args.join(' ')}`);
+        updateProgress(`Converting with ${engineTag}…`, 10);
+
+        await ffmpeg.exec(args);
+        if (state.cancelRequested) return;
+
+        updateProgress('Finalizing file…', 98);
+        const data = await ffmpeg.readFile(outputName);
+
+        const mimeMap = {
+          mp4: 'video/mp4',
+          webm: 'video/webm',
+          mov: 'video/quicktime',
+          gif: 'image/gif',
+          mp3: 'audio/mpeg',
+        };
+        const blob = new Blob([data.buffer], { type: mimeMap[outputExt] || 'application/octet-stream' });
+
+        try { await ffmpeg.deleteFile(inputName); } catch (e) {}
+        try { await ffmpeg.deleteFile(outputName); } catch (e) {}
+
+        showResult(blob, outputExt, engineTag);
+      } catch (err) {
+        if (!state.cancelRequested) {
+          console.error('FFmpeg conversion error:', err);
+          appendLog(`Error: ${err?.message || err}`);
+          showToast('Conversion failed. Check Engine log.');
+        }
+      }
+    }
+
+    function finishConversionUI() {
+      state.converting = false;
+      stopTimer();
+      el.convertBtn.disabled = false;
+      el.progressCard.classList.add('hidden');
+    }
+
+    // Tier 4 Implementation: Native MediaRecorder Fallback (WebM)
+    async function runNativeWebMFallback() {
+      if (!state.file || state.converting) return;
+      if (state.isAudioOnly) {
+        showToast('Native fallback only supports video files.');
+        return;
+      }
+
+      state.converting = true;
+      state.cancelRequested = false;
+      el.convertBtn.disabled = true;
+      el.resultSection.classList.add('hidden');
+      el.progressCard.classList.remove('hidden');
+      startTimer();
+      updateProgress('Recording trimmed WebM locally…', 10);
+
+      try {
+        const video = document.createElement('video');
+        video.src = state.fileUrl;
+        video.muted = state.mute;
+        video.playsInline = true;
+        await new Promise((resolve, reject) => {
+          video.onloadedmetadata = resolve;
+          video.onerror = () => reject(new Error('Could not decode video in browser.'));
+        });
+
+        const targetTier = state.kushAuto ? state.autoResolution : state.resolution;
+        const dims = computeScaledDimensions(video.videoWidth, video.videoHeight, targetTier);
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(2, dims.width || video.videoWidth);
+        canvas.height = Math.max(2, dims.height || video.videoHeight);
+        const ctx = canvas.getContext('2d');
+
+        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+          throw new Error('This browser does not support native canvas recording. Try Chrome, Edge, Firefox, or Safari 15+.');
+        }
+        const fpsVal = state.fps === 'original' ? 30 : Number(state.fps);
+        const stream = canvas.captureStream(fpsVal);
+
+        const candidateMimes = [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4',
+        ];
+        const mimeType = candidateMimes.find(m => {
+          try { return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m); }
+          catch (e) { return false; }
+        }) || '';
+        const bps = state.kushAuto
+          ? computeKushBitrateBps(canvas.width, canvas.height, fpsVal, state.kushMotionFactor)
+          : (state.quality === 1 ? 700000 : state.quality === 3 ? 2800000 : 1500000);
+        const recOpts = mimeType ? { mimeType, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps };
+        const recorder = new MediaRecorder(stream, recOpts);
+        const outExt = mimeType.includes('mp4') ? 'mp4' : 'webm';
+        const chunks = [];
+        recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
+
+        const startSec = state.trimStart || 0;
+        const endSec = state.trimEnd > startSec ? state.trimEnd : video.duration;
+        const total = Math.max(0.1, endSec - startSec);
+
+        video.currentTime = startSec;
+        await new Promise(r => { video.onseeked = r; });
+
+        const done = new Promise(resolve => { recorder.onstop = resolve; });
+        recorder.start(100);
+        await video.play();
+
+        await new Promise(resolve => {
+          function step() {
+            if (state.cancelRequested || video.currentTime >= endSec || video.ended) {
+              video.pause();
+              resolve();
+              return;
+            }
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+            const pct = Math.min(99, Math.round(((video.currentTime - startSec) / total) * 100));
+            updateProgress('Recording WebM in real time…', pct);
+            requestAnimationFrame(step);
+          }
+          requestAnimationFrame(step);
+        });
+
+        recorder.stop();
+        await done;
+
+        if (!state.cancelRequested) {
+          const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+          showResult(blob, outExt, 'Native MediaRecorder');
+        }
+      } catch (err) {
+        console.error(err);
+        showToast(err?.message || 'Fallback conversion failed.');
+      } finally {
+        finishConversionUI();
+      }
+    }
+
+    // ---------- Result & History ----------
+    function showResult(blob, format, engineName) {
+      const elapsedSec = ((Date.now() - state.startTimeMs) / 1000).toFixed(1);
+      const url = URL.createObjectURL(blob);
+      const outName = buildOutputName(format);
+      const origSize = state.file ? state.file.size : 0;
+      const newSize = blob.size;
+      const diffPct = origSize > 0 ? Math.round(((newSize - origSize) / origSize) * 100) : 0;
+
+      state.activeResultUrl = url;
+      el.downloadLink.href = url;
+      el.downloadLink.download = outName;
+      el.resultSummary.textContent = `${outName} · ${format.toUpperCase()} · ${elapsedSec}s via ${engineName}`;
+      el.statOriginal.textContent = formatBytes(origSize);
+      el.statConverted.textContent = formatBytes(newSize);
+      if (diffPct <= 0) {
+        el.statDelta.textContent = `${diffPct}%`;
+        el.statDelta.className = 'text-[15px] font-semibold tabular-nums mt-0.5 text-[#34C759]';
+      } else {
+        el.statDelta.textContent = `+${diffPct}%`;
+        el.statDelta.className = 'text-[15px] font-semibold tabular-nums mt-0.5 text-amber-500';
+      }
+
+      el.resultMediaContainer.innerHTML = '';
+      if (format === 'gif') {
+        el.resultMediaContainer.className = 'rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-96';
+        const img = document.createElement('img');
+        img.src = url;
+        img.alt = outName;
+        img.className = 'max-h-96 w-auto object-contain';
+        el.resultMediaContainer.appendChild(img);
+      } else if (format === 'mp3') {
+        el.resultMediaContainer.className = 'rounded-xl p-5 bg-black/[0.04] dark:bg-white/[0.06] flex items-center justify-center';
+        const audio = document.createElement('audio');
+        audio.src = url;
+        audio.controls = true;
+        audio.className = 'w-full max-w-md';
+        el.resultMediaContainer.appendChild(audio);
+      } else {
+        el.resultMediaContainer.className = 'rounded-xl overflow-hidden bg-black flex items-center justify-center max-h-96';
+        const video = document.createElement('video');
+        video.src = url;
+        video.controls = true;
+        video.playsInline = true;
+        video.className = 'max-h-96 w-full object-contain';
+        el.resultMediaContainer.appendChild(video);
+      }
+
+      el.resultSection.classList.remove('hidden');
+      el.resultSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+
+      state.history.unshift({
+        id: Date.now(),
+        name: outName,
+        format: format.toUpperCase(),
+        size: newSize,
+        origSize,
+        engine: engineName,
+        elapsed: elapsedSec,
+        url,
+      });
+      renderHistory();
+      showToast(`Done in ${elapsedSec}s via ${engineName}`);
+    }
+
+    function renderHistory() {
+      if (state.history.length === 0) {
+        el.historySection.classList.add('hidden');
+        return;
+      }
+      el.historySection.classList.remove('hidden');
+      el.historyList.innerHTML = '';
+      for (const item of state.history) {
+        const row = document.createElement('div');
+        row.className = 'px-4 py-3 flex items-center justify-between gap-3';
+
+        const meta = document.createElement('div');
+        meta.className = 'min-w-0';
+
+        const title = document.createElement('p');
+        title.className = 'text-sm font-medium truncate';
+        title.textContent = item.name;
+
+        const sub = document.createElement('p');
+        sub.className = 'text-xs text-apple-muted';
+        sub.textContent = `${item.format} · ${formatBytes(item.size)} · ${item.elapsed}s · ${item.engine}`;
+
+        meta.appendChild(title);
+        meta.appendChild(sub);
+
+        const link = document.createElement('a');
+        link.href = item.url;
+        link.download = item.name;
+        link.className = 'text-xs font-medium px-3 py-1.5 rounded-full bg-[#0071E3]/10 text-[#0071E3] hover:bg-[#0071E3]/20 transition-colors shrink-0';
+        link.textContent = 'Download';
+
+        row.appendChild(meta);
+        row.appendChild(link);
+        el.historyList.appendChild(row);
+      }
+    }
+
+    // ---------- Event Wiring ----------
+    el.dropZone.addEventListener('click', () => el.fileInput.click());
+    el.dropZone.addEventListener('keydown', e => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        el.fileInput.click();
+      }
+    });
+    el.fileInput.addEventListener('change', e => {
+      if (e.target.files?.[0]) handleFile(e.target.files[0]);
+      e.target.value = '';
+    });
+
+    ['dragenter', 'dragover'].forEach(ev => {
+      el.dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        el.dropZone.classList.add('drop-active');
+      });
+    });
+    ['dragleave', 'drop'].forEach(ev => {
+      el.dropZone.addEventListener(ev, e => {
+        e.preventDefault();
+        el.dropZone.classList.remove('drop-active');
+      });
+    });
+    el.dropZone.addEventListener('drop', e => {
+      const f = e.dataTransfer?.files?.[0];
+      if (f) handleFile(f);
+    });
+
+    el.changeFileBtn.addEventListener('click', () => el.fileInput.click());
+
+    el.kushAutoToggle.addEventListener('click', () => {
+      state.kushAuto = !state.kushAuto;
+      syncControlsUI();
+    });
+
+    el.autoResGroup.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-res]');
+      if (!btn) return;
+      state.autoResolution = btn.dataset.res;
+      syncControlsUI();
+    });
+
+    el.formatGroup.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-format]');
+      if (!btn) return;
+      state.format = btn.dataset.format;
+      syncControlsUI();
+    });
+
+    el.engineModeGroup.addEventListener('click', e => {
+      const btn = e.target.closest('button[data-mode]');
+      if (!btn) return;
+      state.engineMode = btn.dataset.mode;
+      syncControlsUI();
+    });
+
+    el.threadSlider.addEventListener('input', e => {
+      state.threadLimit = Number(e.target.value);
+      updateThreadLabel();
+      syncControlsUI();
+    });
+
+    el.qualitySlider.addEventListener('input', e => {
+      state.quality = Number(e.target.value);
+      syncControlsUI();
+    });
+
+    el.resolutionSelect.addEventListener('change', e => {
+      state.resolution = e.target.value;
+      updateEstimatedSize();
+    });
+
+    el.fpsSelect.addEventListener('change', e => {
+      state.fps = e.target.value;
+      updateEstimatedSize();
+    });
+
+    el.codecSelect.addEventListener('change', e => {
+      state.codec = e.target.value;
+      syncControlsUI();
+    });
+
+    el.muteToggle.addEventListener('click', () => {
+      state.mute = !state.mute;
+      syncControlsUI();
+    });
+
+    el.applySmartTipBtn.addEventListener('click', () => {
+      if (!state.smartPreset) return;
+      Object.assign(state, state.smartPreset);
+      syncControlsUI();
+      showToast('Recommended preset applied');
+    });
+
+    el.convertBtn.addEventListener('click', runConversion);
+    el.useNativeFallbackBtn.addEventListener('click', runNativeWebMFallback);
+
+    el.cancelConvertBtn.addEventListener('click', () => {
+      state.cancelRequested = true;
+      if (state.ffmpeg && state.converting) {
+        try {
+          state.ffmpeg.terminate();
+          state.ffmpeg = null;
+          state.ffmpegLoaded = false;
+        } catch (e) {}
+      }
+      finishConversionUI();
+      updateEngineBadge();
+      showToast('Conversion cancelled');
+    });
+
+    el.tweakAgainBtn.addEventListener('click', () => {
+      el.workspaceSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+
+    el.clearHistoryBtn.addEventListener('click', () => {
+      state.history.forEach(h => URL.revokeObjectURL(h.url));
+      state.history = [];
+      renderHistory();
+    });
+
+    // Engine modal & preload
+    const openEngineModal = () => el.engineModal.classList.remove('hidden');
+    el.engineStatusBtn.addEventListener('click', openEngineModal);
+    el.plannedEngineLink.addEventListener('click', openEngineModal);
+    el.closeEngineModal.addEventListener('click', () => el.engineModal.classList.add('hidden'));
+    el.engineModal.addEventListener('click', e => {
+      if (e.target === el.engineModal) el.engineModal.classList.add('hidden');
+    });
+    el.modalLoadEngineBtn.addEventListener('click', async () => {
+      el.engineModal.classList.add('hidden');
+      const preferMT = state.engineMode === 'wasm-mt' || (state.engineMode === 'auto' && hw.isolated && hw.cores > 1);
+      const ok = await ensureFFmpegLoaded(preferMT);
+      if (ok) showToast(`FFmpeg loaded (${state.ffmpegCoreType === 'mt' ? 'multi-core' : 'single-thread'})`);
+    });
+    el.preloadBtn.addEventListener('click', async () => {
+      const preferMT = state.engineMode === 'wasm-mt' || (state.engineMode === 'auto' && hw.isolated && hw.cores > 1);
+      const ok = await ensureFFmpegLoaded(preferMT);
+      if (ok) showToast(`FFmpeg ready (${state.ffmpegCoreType === 'mt' ? 'multi-core' : 'single-thread'})`);
+    });
+
+    // ---------- Software Boot Loader ----------
+    const bootEl = {
+      overlay: document.getElementById('bootOverlay'),
+      shell: document.getElementById('appShell'),
+      subtitle: document.getElementById('bootSubtitle'),
+      bar: document.getElementById('bootProgressBar'),
+      phase: document.getElementById('bootPhase'),
+      pct: document.getElementById('bootPercent'),
+      errorActions: document.getElementById('bootErrorActions'),
+      retryBtn: document.getElementById('bootRetryBtn'),
+      continueBtn: document.getElementById('bootContinueBtn'),
+    };
+
+    const bootStepState = { browser: 'wait', ui: 'wait', opencv: 'wait', ffmpeg: 'wait', webcodecs: 'wait' };
+    const bootStepLabels = {
+      browser: 'Browser & Processor',
+      ui: 'Interface & Icons',
+      opencv: 'OpenCV.js',
+      ffmpeg: 'FFmpeg.wasm',
+      webcodecs: 'WebCodecs',
+    };
+
+    function setBootStep(key, status, text) {
+      bootStepState[key] = status;
+      const pill = document.getElementById('bootStatusPill');
+      const dot = document.getElementById('bootStatusDot');
+      const label = document.getElementById('bootStatusText');
+      const count = document.getElementById('bootStatusCount');
+      const values = Object.values(bootStepState);
+      const readyCount = values.filter(v => v === 'ok' || v === 'warn').length;
+      const anyFail = values.some(v => v === 'fail');
+      const allDone = readyCount === values.length;
+
+      if (count) count.textContent = `${readyCount}/${values.length}`;
+      const doneCount = values.filter(v => v !== 'wait' && v !== 'loading').length;
+      const pctStep = Math.min(96, Math.max(12, Math.round((doneCount / values.length) * 95)));
+      if (bootEl && bootEl.bar) {
+        bootEl.bar.style.width = `${pctStep}%`;
+        bootEl.pct.textContent = `${pctStep}%`;
+      }
+
+      if (allDone) {
+        if (dot) dot.className = 'boot-dot ok w-2.5 h-2.5 rounded-full shrink-0';
+        if (label) label.textContent = 'All engines ready';
+        if (pill) pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-[#34C759]/15 text-[#1f8a3d] dark:text-[#34C759] text-xs font-semibold transition-all duration-300';
+      } else if (anyFail && values.every(v => v !== 'loading' && v !== 'wait')) {
+        if (dot) dot.className = 'boot-dot fail w-2.5 h-2.5 rounded-full shrink-0';
+        if (label) label.textContent = 'Some modules failed';
+        if (pill) pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-red-500/15 text-red-600 dark:text-red-400 text-xs font-semibold transition-all duration-300';
+      } else {
+        if (dot) dot.className = 'boot-dot loading w-2.5 h-2.5 rounded-full shrink-0';
+        if (label) label.textContent = status === 'fail' ? `${bootStepLabels[key]} failed` : `${bootStepLabels[key]}: ${text}`;
+        if (pill) pill.className = 'inline-flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/[0.04] dark:bg-white/[0.08] text-xs font-medium transition-all duration-300';
+      }
+    }
+
+    function setBootProgress(pct, phase) {
+      const p = Math.max(0, Math.min(100, Math.round(pct)));
+      bootEl.bar.style.width = `${p}%`;
+      bootEl.pct.textContent = `${p}%`;
+      if (phase) bootEl.phase.textContent = phase;
+      if (p >= 100) {
+        bootEl.bar.classList.remove('bg-[#0071E3]');
+        bootEl.bar.classList.add('bg-[#34C759]');
+        bootEl.pct.classList.remove('text-[#0071E3]');
+        bootEl.pct.classList.add('text-[#34C759]');
+      }
+    }
+
+    function revealApp() {
+      bootEl.shell.classList.remove('opacity-0', 'pointer-events-none');
+      bootEl.overlay.classList.add('boot-done');
+    }
+
+    async function runBootSequence() {
+      bootEl.errorActions.classList.add('hidden');
+      bootEl.bar.classList.remove('bg-[#34C759]');
+      bootEl.bar.classList.add('bg-[#0071E3]');
+      bootEl.pct.classList.remove('text-[#34C759]');
+      bootEl.pct.classList.add('text-[#0071E3]');
+      bootEl.subtitle.textContent = 'Initializing runtime & engines…';
+      Object.keys(bootStepState).forEach(k => bootStepState[k] = 'wait');
+      let hasHardFailure = false;
+
+      // 1. Browser & Hardware Probe
+      setBootStep('browser', 'loading', 'Probing…');
+      setBootProgress(12, 'Detecting processor & GPU codecs…');
+      await detectHardware();
+      setBootStep('browser', 'ok', `${hw.cores} cores · Ready`);
+      setBootProgress(24, 'Hardware profile ready');
+
+      // 2. Interface & Icons
+      setBootStep('ui', 'loading', 'Loading…');
+      if (window.lucide) {
+        lucide.createIcons();
+        setBootStep('ui', 'ok', 'Ready');
+      } else {
+        setBootStep('ui', 'warn', 'Fallback');
+      }
+      setBootProgress(36, 'Interface initialized');
+
+      // 3-5. Load OpenCV.js, FFmpeg.wasm (compatibility-first fallback), and Mediabunny in parallel
+      setBootStep('opencv', 'loading', 'Downloading…');
+      setBootStep('ffmpeg', 'loading', 'Downloading…');
+      setBootStep('webcodecs', 'loading', hw.webCodecs ? 'Loading…' : 'Checking…');
+      setBootProgress(45, 'Loading engines in parallel…');
+
+      const isFileOrigin = location.protocol === 'file:';
+      const preferMT = hw.isolated && hw.cores > 1;
+      const cvTask = loadOpenCV().then((cvOk) => {
+        if (cvOk) setBootStep('opencv', 'ok', 'Loaded');
+        else { hasHardFailure = true; setBootStep('opencv', 'fail', 'Failed'); }
+        return cvOk;
+      });
+      const ffTask = isFileOrigin
+        ? Promise.resolve(false).then(() => {
+            appendLog('Opened from file:// — FFmpeg worker preload skipped (use localhost or GitHub Pages for FFmpeg.wasm).');
+            setBootStep('ffmpeg', 'warn', 'Needs HTTP');
+            return false;
+          })
+        : ensureFFmpegLoaded(preferMT).then((ffOk) => {
+            if (ffOk) setBootStep('ffmpeg', 'ok', state.ffmpegCoreType === 'mt' ? `MT (${state.threadLimit}c)` : 'ST Ready');
+            else setBootStep('ffmpeg', 'warn', 'Fallback ready');
+            return ffOk;
+          });
+      const wcTask = (hw.webCodecs ? ensureMediabunnyLoaded() : Promise.resolve(null)).then((mb) => {
+        if (!hw.webCodecs) setBootStep('webcodecs', 'ok', 'WASM mode');
+        else if (mb) setBootStep('webcodecs', 'ok', 'GPU Ready');
+        else setBootStep('webcodecs', 'warn', 'WASM mode');
+        return Boolean(mb);
+      });
+
+      await Promise.allSettled([cvTask, ffTask, wcTask]);
+
+      updateEngineBadge();
+      syncControlsUI();
+
+      if (hasHardFailure) {
+        setBootProgress(100, 'Some engines failed to load');
+        bootEl.subtitle.textContent = 'Check your connection or retry failed modules.';
+        bootEl.errorActions.classList.remove('hidden');
+      } else {
+        setBootProgress(100, 'All systems ready');
+        bootEl.subtitle.textContent = 'All engines loaded and ready.';
+        setTimeout(revealApp, 550);
+      }
+    }
+
+    bootEl.retryBtn.addEventListener('click', () => {
+      if (state.cvFailed) state.cvFailed = false;
+      if (state.ffmpegFailed) state.ffmpegFailed = false;
+      runBootSequence();
+    });
+    bootEl.continueBtn.addEventListener('click', revealApp);
+    const bootSkipWrap = document.getElementById('bootSkipWrap');
+    const bootSkipBtn = document.getElementById('bootSkipBtn');
+    if (bootSkipBtn) bootSkipBtn.addEventListener('click', revealApp);
+    setTimeout(() => {
+      if (bootEl.overlay && !bootEl.overlay.classList.contains('boot-done') && bootSkipWrap) {
+        bootSkipWrap.classList.remove('hidden');
+      }
+    }, 8000);
+
+    // Init
+    initTheme();
+    if (window.lucide) lucide.createIcons();
+    // Load the website shell first, then start the full software boot sequence on next frame
+    window.addEventListener('load', () => {
+      requestAnimationFrame(() => runBootSequence());
+    });
+  </script>
+</body>
+</html>
