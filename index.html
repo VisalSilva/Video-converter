@@ -1509,7 +1509,10 @@
             const host = mirror.sameOrigin ? 'self-hosted ./ffmpeg/' : (mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr');
             setBootStep('ffmpeg', 'loading', `Fetching (${host})…`);
             const coreDirect = `${mirror.base}/ffmpeg-core.js`;
-            const wasmDirect = `${mirror.base}/ffmpeg-core.wasm`;
+            // For self-hosted ./ffmpeg/, load only the tiny JS files locally and pull the 31 MB .wasm from CDN
+            const wasmDirect = mirror.sameOrigin
+              ? `https://cdn.jsdelivr.net/npm/${corePkg}/dist/umd/ffmpeg-core.wasm`
+              : `${mirror.base}/ffmpeg-core.wasm`;
             const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
 
             // For same-origin ./ffmpeg/, verify files exist first so we skip cleanly in <200ms if not uploaded yet
