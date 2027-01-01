@@ -13,7 +13,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com/3.4.17"></script>
   <script defer src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
-  <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js"></script>
+  <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/@ffmpeg/util@0.12.1/dist/umd/index.js"></script>
   <script>
     tailwind.config = {
@@ -238,6 +238,13 @@
         </div>
       </div>
 
+      <!-- Escape hatch shown automatically if loading takes more than 8s -->
+      <div id="bootSkipWrap" class="hidden text-center">
+        <button id="bootSkipBtn" type="button" class="text-xs text-[#0071E3] hover:underline font-medium">
+          Continue while loading
+        </button>
+      </div>
+
       <!-- Actions shown only if a hard CDN failure occurs -->
       <div id="bootErrorActions" class="hidden flex items-center gap-2">
         <button id="bootRetryBtn" type="button"
@@ -346,10 +353,10 @@
       </div>
 
       <!-- Preview + Controls Grid -->
-      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div class="flex flex-col gap-5">
 
         <!-- Left Column: Preview & Trim -->
-        <div class="lg:col-span-7 space-y-4">
+        <div class="w-full space-y-4">
           <div class="surface-card rounded-2xl overflow-hidden">
             <div class="bg-black flex items-center justify-center relative aspect-video">
               <video id="previewVideo" controls playsinline class="w-full h-full object-contain"></video>
@@ -417,7 +424,7 @@
         </div>
 
         <!-- Right Column: Settings & Convert Action -->
-        <div class="lg:col-span-5 space-y-4">
+        <div class="w-full space-y-4">
           <div class="surface-card rounded-2xl p-5 space-y-5">
 
             <!-- Format Segmented Control -->
@@ -562,9 +569,9 @@
 
             <!-- Engine Fallback Option (hidden unless WASM fails) -->
             <div id="fallbackNotice" class="hidden rounded-xl bg-amber-500/10 border border-amber-500/20 p-3 text-xs space-y-2">
-              <p class="font-medium text-amber-700 dark:text-amber-400">WebAssembly engine couldn't load here</p>
-              <p class="text-apple-muted leading-relaxed">
-                This environment may block WebAssembly workers. You can still convert to <strong>WebM</strong> using the built-in browser recorder.
+              <p class="font-medium text-amber-700 dark:text-amber-400">FFmpeg.wasm worker couldn't start</p>
+              <p id="fallbackReasonText" class="text-apple-muted leading-relaxed">
+                GPU WebCodecs still handles MP4/WebM/MOV when supported. For GIF/MP3 or full FFmpeg, allow scripts/workers (e.g. disable Brave Shields for this page).
               </p>
               <button id="useNativeFallbackBtn" type="button"
                 class="w-full py-2 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300 font-medium transition-colors">
@@ -1292,7 +1299,8 @@
       }
 
       // Auto (Smartest): Prefer GPU WebCodecs via Mediabunny for compatible video outputs
-      if (canWebCodecsFormat && hasAnyGpuCodec && codecOkForWebCodecs && !state.ffmpegFailed) {
+      // Independent of FFmpeg.wasm — keeps GPU MP4/WebM/MOV working even if FFmpeg workers are blocked!
+      if (canWebCodecsFormat && hasAnyGpuCodec && codecOkForWebCodecs) {
         return { id: 'webcodecs', label: 'Auto · WebCodecs GPU' };
       }
       if (hw.isolated && hw.cores > 1) {
@@ -1310,10 +1318,18 @@
         return;
       }
       if (overrideStatus === 'error') {
-        el.engineDot.className = 'w-2 h-2 rounded-full bg-red-500';
-        el.engineLabel.textContent = overrideLabel || 'Engine fallback';
+        const plan = resolveEnginePlan();
+        if (plan.id === 'webcodecs') {
+          el.engineDot.className = 'w-2 h-2 rounded-full bg-[#34C759]';
+          el.engineLabel.textContent = plan.label;
+          el.engineLabelShort.textContent = 'GPU';
+          el.modalEngineStatus.textContent = 'GPU WebCodecs active (FFmpeg unavailable)';
+          return;
+        }
+        el.engineDot.className = 'w-2 h-2 rounded-full bg-amber-500';
+        el.engineLabel.textContent = overrideLabel || 'Native Fallback';
         el.engineLabelShort.textContent = 'Fallback';
-        el.modalEngineStatus.textContent = overrideLabel || 'Blocked';
+        el.modalEngineStatus.textContent = overrideLabel || 'Unavailable';
         return;
       }
 
@@ -1390,15 +1406,17 @@
 
       if (!window.FFmpegWASM || !window.FFmpegUtil) {
         try {
-          if (!window.FFmpegWASM) await loadExtScript('https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd/ffmpeg.js');
+          if (!window.FFmpegWASM) await loadExtScript('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd/ffmpeg.js');
           if (!window.FFmpegUtil) await loadExtScript('https://unpkg.com/@ffmpeg/util@0.12.1/dist/umd/index.js');
         } catch (e) {}
       }
 
       if (!window.FFmpegWASM || !window.FFmpegUtil) {
         state.ffmpegFailed = true;
-        updateEngineBadge('error', 'Engine unavailable');
-        el.fallbackNotice.classList.remove('hidden');
+        updateEngineBadge('error', 'FFmpeg unavailable');
+        if (resolveEnginePlan().id !== 'webcodecs') {
+          el.fallbackNotice.classList.remove('hidden');
+        }
         return false;
       }
 
@@ -1424,35 +1442,58 @@
         const cdnPairs = [
           {
             base: `https://cdn.jsdelivr.net/npm/${corePkg}/dist/umd`,
-            worker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.15/dist/umd',
+            worker: 'https://cdn.jsdelivr.net/npm/@ffmpeg/ffmpeg@0.12.10/dist/umd',
           },
           {
             base: `https://unpkg.com/${corePkg}/dist/umd`,
-            worker: 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.15/dist/umd',
+            worker: 'https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/umd',
           },
         ];
+
+        const withTimeout = (promise, ms, msg) => Promise.race([
+          promise,
+          new Promise((_, rej) => setTimeout(() => rej(new Error(msg)), ms)),
+        ]);
 
         let lastErr = null;
         for (const mirror of cdnPairs) {
           try {
-            const coreURL = await toBlobURL(`${mirror.base}/ffmpeg-core.js`, 'text/javascript');
-            updateProgress('Downloading WebAssembly core…', 25);
-            const wasmURL = await toBlobURL(`${mirror.base}/ffmpeg-core.wasm`, 'application/wasm');
+            const host = mirror.base.includes('unpkg') ? 'unpkg' : 'jsDelivr';
+            setBootStep('ffmpeg', 'loading', `Fetching (${host})…`);
+            const coreURL = await withTimeout(
+              toBlobURL(`${mirror.base}/ffmpeg-core.js`, 'text/javascript'),
+              15000,
+              `Timed out fetching ffmpeg-core.js from ${host}`
+            );
+            updateProgress(`Downloading FFmpeg core (${host})…`, 25);
+            const wasmURL = await withTimeout(
+              toBlobURL(`${mirror.base}/ffmpeg-core.wasm`, 'application/wasm'),
+              25000,
+              `Timed out fetching ffmpeg-core.wasm from ${host}`
+            );
             const loadOpts = { coreURL, wasmURL };
             if (coreType === 'mt') {
-              loadOpts.workerURL = await toBlobURL(`${mirror.base}/ffmpeg-core.worker.js`, 'text/javascript');
+              loadOpts.workerURL = await withTimeout(
+                toBlobURL(`${mirror.base}/ffmpeg-core.worker.js`, 'text/javascript'),
+                15000,
+                `Timed out fetching ffmpeg-core.worker.js from ${host}`
+              );
             }
             if (location.protocol !== 'file:') {
               try {
-                loadOpts.classWorkerURL = await toBlobURL(`${mirror.worker}/814.ffmpeg.js`, 'text/javascript');
+                loadOpts.classWorkerURL = await withTimeout(
+                  toBlobURL(`${mirror.worker}/814.ffmpeg.js`, 'text/javascript'),
+                  10000,
+                  'Timed out fetching worker script'
+                );
               } catch (e) {}
             }
-            // Watchdog prevents silent worker crashes (e.g. blocked blob workers) from hanging forever
-            const loadPromise = ffmpeg.load(loadOpts);
-            const timeoutPromise = new Promise((_, rej) =>
-              setTimeout(() => rej(new Error('FFmpeg worker did not respond (possibly blocked by browser/file:// origin)')), 18000)
+            setBootStep('ffmpeg', 'loading', 'Starting worker…');
+            await withTimeout(
+              ffmpeg.load(loadOpts),
+              15000,
+              'FFmpeg worker did not respond (blocked by browser or origin)'
             );
-            await Promise.race([loadPromise, timeoutPromise]);
             return ffmpeg;
           } catch (err) {
             lastErr = err;
@@ -1491,8 +1532,10 @@
         }
         state.ffmpegLoading = false;
         state.ffmpegFailed = true;
-        updateEngineBadge('error', 'Engine blocked');
-        el.fallbackNotice.classList.remove('hidden');
+        updateEngineBadge('error', 'FFmpeg unavailable');
+        if (resolveEnginePlan().id !== 'webcodecs') {
+          el.fallbackNotice.classList.remove('hidden');
+        }
         return false;
       }
     }
@@ -1716,6 +1759,11 @@
       const plan = resolveEnginePlan();
       el.plannedEngineLink.textContent = plan.label;
       el.convertBtnText.textContent = `Convert to ${state.format.toUpperCase()}`;
+      if (plan.id === 'webcodecs' || !state.ffmpegFailed) {
+        el.fallbackNotice.classList.add('hidden');
+      } else {
+        el.fallbackNotice.classList.remove('hidden');
+      }
       updateEngineBadge();
       updateEstimatedSize();
     }
@@ -2072,14 +2120,28 @@
         canvas.height = Math.max(2, dims.height || video.videoHeight);
         const ctx = canvas.getContext('2d');
 
+        if (typeof canvas.captureStream !== 'function' || typeof MediaRecorder === 'undefined') {
+          throw new Error('This browser does not support native canvas recording. Try Chrome, Edge, Firefox, or Safari 15+.');
+        }
         const fpsVal = state.fps === 'original' ? 30 : Number(state.fps);
         const stream = canvas.captureStream(fpsVal);
 
-        const mimeType = MediaRecorder.isTypeSupported('video/webm;codecs=vp9') ? 'video/webm;codecs=vp9' : 'video/webm';
+        const candidateMimes = [
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8',
+          'video/webm',
+          'video/mp4',
+        ];
+        const mimeType = candidateMimes.find(m => {
+          try { return typeof MediaRecorder.isTypeSupported === 'function' && MediaRecorder.isTypeSupported(m); }
+          catch (e) { return false; }
+        }) || '';
         const bps = state.kushAuto
           ? computeKushBitrateBps(canvas.width, canvas.height, fpsVal, state.kushMotionFactor)
           : (state.quality === 1 ? 700000 : state.quality === 3 ? 2800000 : 1500000);
-        const recorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: bps });
+        const recOpts = mimeType ? { mimeType, videoBitsPerSecond: bps } : { videoBitsPerSecond: bps };
+        const recorder = new MediaRecorder(stream, recOpts);
+        const outExt = mimeType.includes('mp4') ? 'mp4' : 'webm';
         const chunks = [];
         recorder.ondataavailable = e => { if (e.data.size > 0) chunks.push(e.data); };
 
@@ -2113,8 +2175,8 @@
         await done;
 
         if (!state.cancelRequested) {
-          const blob = new Blob(chunks, { type: 'video/webm' });
-          showResult(blob, 'webm', 'Native MediaRecorder');
+          const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+          showResult(blob, outExt, 'Native MediaRecorder');
         }
       } catch (err) {
         console.error(err);
@@ -2523,6 +2585,14 @@
       runBootSequence();
     });
     bootEl.continueBtn.addEventListener('click', revealApp);
+    const bootSkipWrap = document.getElementById('bootSkipWrap');
+    const bootSkipBtn = document.getElementById('bootSkipBtn');
+    if (bootSkipBtn) bootSkipBtn.addEventListener('click', revealApp);
+    setTimeout(() => {
+      if (bootEl.overlay && !bootEl.overlay.classList.contains('boot-done') && bootSkipWrap) {
+        bootSkipWrap.classList.remove('hidden');
+      }
+    }, 8000);
 
     // Init
     initTheme();
