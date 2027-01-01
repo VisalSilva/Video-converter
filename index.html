@@ -493,7 +493,8 @@
                 <label class="text-xs font-medium text-apple-muted uppercase tracking-wider">Resolution</label>
                 <span class="text-[11px] text-apple-muted">Ratio preserved</span>
               </div>
-              <div id="autoResGroup" class="segmented grid grid-cols-2 gap-1" role="radiogroup" aria-label="Auto target resolution">
+              <div id="autoResGroup" class="segmented grid grid-cols-3 gap-1" role="radiogroup" aria-label="Auto target resolution">
+                <button type="button" data-res="original" class="segmented-btn py-2 text-xs font-semibold rounded-lg">Original</button>
                 <button type="button" data-res="1080" class="segmented-btn active py-2 text-xs font-semibold rounded-lg">1080p</button>
                 <button type="button" data-res="720" class="segmented-btn py-2 text-xs font-semibold rounded-lg">720p</button>
               </div>
@@ -1500,10 +1501,14 @@
             const coreDirect = `${mirror.base}/ffmpeg-core.js`;
             const wasmDirect = `${mirror.base}/ffmpeg-core.wasm`;
             const workerDirect = `${mirror.base}/ffmpeg-core.worker.js`;
+            // Same-origin blob trampoline bypasses "Worker cannot be accessed from origin" on GitHub Pages
+            const classWorkerURL = URL.createObjectURL(
+              new Blob([`importScripts('${mirror.worker}/814.ffmpeg.js');`], { type: 'text/javascript' })
+            );
 
-            // Attempt A: Direct CORS CDN URLs (avoids blob: importScripts failures in Chrome/Brave)
+            // Attempt A: Same-origin worker trampoline + direct CORS core URLs
             setBootStep('ffmpeg', 'loading', `Starting (${host})…`);
-            const directOpts = { coreURL: coreDirect, wasmURL: wasmDirect };
+            const directOpts = { classWorkerURL, coreURL: coreDirect, wasmURL: wasmDirect };
             if (coreType === 'mt') directOpts.workerURL = workerDirect;
             try {
               await withTimeout(
@@ -1528,7 +1533,7 @@
               25000,
               `Timed out fetching ffmpeg-core.wasm from ${host}`
             );
-            const blobOpts = { coreURL, wasmURL };
+            const blobOpts = { classWorkerURL, coreURL, wasmURL };
             if (coreType === 'mt') {
               blobOpts.workerURL = await withTimeout(
                 toBlobURL(workerDirect, 'text/javascript'),
@@ -1945,7 +1950,7 @@
 
         const videoOpts = {};
         const { dims, kushBps } = getActiveVideoTarget();
-        if (state.kushAuto && dims.width && dims.height) {
+        if (state.kushAuto && dims.scaled && dims.width && dims.height) {
           videoOpts.width = dims.width;
           videoOpts.height = dims.height;
           videoOpts.fit = 'contain';
@@ -2048,7 +2053,7 @@
         if (outputExt !== 'mp3' && outputExt !== 'gif') {
           if (dims.width && dims.height && dims.scaled) {
             vfParts.push(`scale=${dims.width}:${dims.height}`);
-          } else if (!dims.width && (state.kushAuto || state.resolution !== 'original')) {
+          } else if (!dims.width && ((state.kushAuto && state.autoResolution !== 'original') || (!state.kushAuto && state.resolution !== 'original'))) {
             const boxH = Number(state.kushAuto ? state.autoResolution : state.resolution);
             const boxW = boxH === 720 ? 1280 : 1920;
             vfParts.push(`scale='min(${boxW},iw)':'min(${boxH},ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2`);
